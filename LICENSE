@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This license covers the Reactlab source (index.html and the docs). The bundled
-MediaPipe files (vision_bundle.mjs, wasm/, face_landmarker.task) are third-party
-software under the Apache License 2.0. See THIRD_PARTY_NOTICES.md.
