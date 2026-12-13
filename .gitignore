@@ -1,0 +1,40 @@
+# --- Personal data: never commit ---
+# Taught-expression profile (biometric-adjacent data about the person who trained it)
+profile.json
+# Study output, exports and recordings
+results/
+*.csv
+heatmap*.png
+# Stimulus media: usually third-party / copyrighted material
+images/
+videos/
+stimuli/
+
+# --- Local working files ---
+HANDOFF.md
+index_old.html
+*.bak
+*.orig
+
+# --- Secrets (none are used today, keep it that way) ---
+.env
+.env.*
+*.pem
+*.key
+
+# --- OS / editor clutter ---
+.DS_Store
+Thumbs.db
+desktop.ini
+Icon?
+.idea/
+.vscode/
+*.swp
+*~
+
+# --- Tooling, in case a test harness is added later ---
+node_modules/
+__pycache__/
+.venv/
+test-results/
+playwright-report/

@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Reactlab</title>
+<style>
+  :root {
+    --bg: #07090d;
+    --panel: #0f1218;
+    --panel-2: #151a23;
+    --line: #212836;
+    --line-2: #2c3547;
+    --text: #e8ecf3;
+    --muted: #8b95a7;
+    --dim: #566074;
+    --accent: #5eead4;
+    --accent-2: #38bdf8;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --good: #4ade80;
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #12202b 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #1a1530 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 18px clamp(12px, 2vw, 28px) 40px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, p { margin: 0; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin: 0 auto 16px; max-width: 1480px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    background: conic-gradient(from 210deg, var(--accent), var(--accent-2), #a78bfa, var(--accent));
+    color: #06121a; font-size: 20px; font-weight: 800;
+  }
+  .brand h1 { font-size: 1.02rem; font-weight: 650; letter-spacing: 0.01em; }
+  .brand p { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    font-family: var(--mono); font-size: 0.76rem; color: var(--muted);
+    padding: 5px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+    min-width: 74px; text-align: center;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+    --c: var(--warn); color: var(--c);
+  }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .pill[data-kind="tracking"] { --c: var(--good); }
+  .pill[data-kind="noface"]   { --c: var(--warn); }
+  .pill[data-kind="paused"]   { --c: var(--muted); }
+  .pill[data-kind="error"]    { --c: var(--bad); }
+  .pill[data-kind="ready"]    { --c: var(--accent-2); }
+  .pill[data-kind="tracking"] i { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- layout ---------- */
+  .layout {
+    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
+    gap: 16px; max-width: 1480px; margin: 0 auto; align-items: start;
+  }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel) 40%);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
+  }
+  .card-h {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 12px;
+  }
+  .card-h h2 {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted);
+  }
+  .badge {
+    font-size: 0.68rem; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--line-2); color: var(--muted);
+  }
+  .badge.ok { color: var(--good); border-color: #1f5c3a; background: #0d2418; }
+  .badge.warn { color: var(--warn); border-color: #5c4a14; background: #231c0a; }
+
+  /* ---------- stage ---------- */
+  .stage-card { padding: 10px; }
+  .stage {
+    position: relative; border-radius: 10px; overflow: hidden; background: #05070a;
+    aspect-ratio: 16 / 9; border: 1px solid var(--line);
+  }
+  #webcam { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  canvas#overlay { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .stage-msg {
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    padding: 24px; font-size: 0.95rem; color: var(--muted); line-height: 1.5;
+    background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(3px);
+    transition: opacity .2s;
+  }
+  .stage-msg[hidden] { display: none; }
+  .stage-msg.soft { background: transparent; backdrop-filter: none; align-items: end; padding-bottom: 18px; pointer-events: none; }
+  .stage-msg.soft span { background: rgba(10,12,16,.75); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: .85rem; }
+  .stage-msg.error { color: #fecaca; }
+  .stage-msg code { font-family: var(--mono); background: #1a1f2a; padding: 1px 6px; border-radius: 5px; font-size: .82em; }
+  .rec-dot {
+    position: absolute; top: 12px; right: 12px; display: none; align-items: center; gap: 6px;
+    background: rgba(10,12,16,.75); border: 1px solid #5c1f1f; color: #fecaca;
+    font-family: var(--mono); font-size: .75rem; padding: 4px 10px; border-radius: 999px;
+  }
+  .rec-dot.on { display: inline-flex; }
+  .rec-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pulse 1s infinite; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; padding: 12px 4px 4px; }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select {
+    font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 9px;
+    padding: 7px 11px; cursor: pointer; transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover:not(:disabled) { background: #1d2430; border-color: #3b4660; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  button.primary { background: linear-gradient(180deg, #2dd4bf, #14b8a6); color: #04201c; border-color: transparent; }
+  button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5eead4, #2dd4bf); }
+  button.danger.on { background: #4a1616; border-color: #8a2a2a; color: #fecaca; }
+  button.tog[aria-pressed="true"] { background: #10303a; border-color: #1f6b7f; color: #a5f3fc; }
+  kbd {
+    font-family: var(--mono); font-size: .66rem; margin-left: 6px; padding: 1px 5px;
+    border-radius: 4px; background: rgba(255,255,255,.08); color: var(--muted); font-weight: 500;
+  }
+  button.primary kbd { background: rgba(0,0,0,.18); color: #06403a; }
+  select { max-width: 180px; }
+  .range { display: inline-flex; align-items: center; gap: 8px; font-size: .75rem; color: var(--muted); }
+  .range input { accent-color: var(--accent); width: 90px; }
+
+  /* ---------- expression card ---------- */
+  .expr { --emo: #94a3b8; }
+  .expr-main { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .emoji {
+    font-size: 2.6rem; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 18px;
+    background: color-mix(in srgb, var(--emo) 14%, #0c0f14); border: 1px solid color-mix(in srgb, var(--emo) 45%, transparent);
+    box-shadow: 0 0 28px color-mix(in srgb, var(--emo) 22%, transparent);
+    transition: background .25s, border-color .25s, box-shadow .25s;
+  }
+  .emo-name { font-size: 1.7rem; font-weight: 750; color: var(--emo); line-height: 1.1; transition: color .25s; }
+  .emo-sub { font-size: .8rem; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+  .bars { display: flex; flex-direction: column; gap: 7px; }
+  .bar-row { display: grid; grid-template-columns: 112px 1fr 38px; gap: 8px; align-items: center; font-size: .8rem; color: var(--muted); }
+  .bar-row .n { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .bar-row .v { text-align: right; font-family: var(--mono); font-size: .75rem; }
+  .bar-row.active { color: var(--text); }
+  .track { height: 7px; background: #1a1f2a; border-radius: 999px; overflow: hidden; }
+  .track i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--c); opacity: .75; transition: width .12s linear, opacity .2s; }
+  .bar-row.active .track i { opacity: 1; box-shadow: 0 0 10px var(--c); }
+
+  /* ---------- tiles ---------- */
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { background: #0b0e13; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; }
+  .tile .t { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); font-weight: 700; }
+  .tile .val { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; color: var(--accent-2); margin-top: 3px; }
+  .tile .val small { font-size: .7rem; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .tile .sub { font-size: .72rem; color: var(--muted); margin-top: 2px; min-height: 1em; }
+  .tile .track { margin-top: 7px; height: 5px; }
+
+  /* ---------- canvases ---------- */
+  .cv { position: relative; width: 100%; }
+  .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cv.square { aspect-ratio: 1 / 1; max-width: 300px; margin: 0 auto; }
+  .cv.tl { height: 190px; }
+  .legend { display: flex; gap: 12px; font-size: .72rem; color: var(--muted); flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend b { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+  /* ---------- pose ---------- */
+  .pose { display: grid; grid-template-columns: 1fr 112px; gap: 14px; align-items: center; }
+  .pose-rows { display: flex; flex-direction: column; gap: 10px; }
+  .prow { display: grid; grid-template-columns: 48px 1fr 62px; gap: 8px; align-items: center; font-size: .78rem; color: var(--muted); }
+  .prow .num { font-family: var(--mono); text-align: right; color: var(--text); font-size: .76rem; }
+  .cbar { position: relative; height: 6px; background: #1a1f2a; border-radius: 999px; }
+  .cbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line-2); }
+  .cbar i { position: absolute; top: 0; height: 100%; background: var(--accent-2); border-radius: 999px; transition: left .08s linear, width .08s linear; }
+  .gaze { aspect-ratio: 1/1; width: 112px; }
+
+  /* ---------- raw blendshapes ---------- */
+  details.card summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.card summary::-webkit-details-marker { display: none; }
+  details.card summary h2 { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  details.card summary span { font-size: .75rem; color: var(--dim); }
+  details[open] summary { margin-bottom: 12px; }
+  .raw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 5px 18px; }
+  .raw-row { display: grid; grid-template-columns: 1fr 70px 34px; gap: 8px; align-items: center; font-size: .72rem; color: var(--muted); font-family: var(--mono); }
+  .raw-row .track { height: 4px; }
+  .raw-row .track i { background: var(--accent-2); }
+  .raw-row .v { text-align: right; }
+
+  /* ---------- Gaze Lab ---------- */
+  .gl { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: none; overflow: auto; }
+  .gl.open { display: block; }
+  .gl-screen { display: none; }
+  .gl-screen.on { display: block; }
+  .gl-wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 48px; display: flex; flex-direction: column; gap: 14px; }
+  .gl-wrap.wide { max-width: 1500px; }
+  .gl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .gl-title { font-size: 1.4rem; font-weight: 700; }
+  .gl-sub { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .gl-drop {
+    display: block; text-align: center; padding: 26px 12px; border: 2px dashed var(--line-2); border-radius: 12px;
+    color: var(--muted); cursor: pointer; line-height: 1.6; transition: border-color .15s, background .15s;
+  }
+  .gl-drop b { color: var(--text); }
+  .gl-drop span { font-size: .75rem; color: var(--dim); }
+  .gl-drop.over, .gl-drop:hover { border-color: var(--accent); background: rgba(94,234,212,.05); }
+  .gl-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+  .gl-thumb { position: relative; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #0b0e13; }
+  .gl-thumb img, .gl-thumb video { display: block; width: 100%; height: 84px; object-fit: cover; background: #151a23; }
+  .gl-thumb span { display: block; padding: 4px 7px; font-size: .7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-thumb button { position: absolute; top: 4px; right: 4px; padding: 1px 7px; font-size: .75rem; background: rgba(8,10,14,.8); }
+  .gl-form { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; font-size: .86rem; color: var(--muted); }
+  .gl-form input[type=number] { width: 64px; margin-left: 6px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 7px; }
+  .gl-p { font-size: .85rem; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+  .gl-tips { margin: 0 0 10px; padding-left: 18px; font-size: .8rem; color: var(--muted); line-height: 1.6; }
+  .gl-check { font-size: .82rem; color: var(--muted); }
+  .gl-err { color: var(--bad); font-size: .85rem; min-height: 1em; }
+  .gl-start { padding: 13px 18px; font-size: 1rem; }
+  #glStage { position: fixed; inset: 0; background: #000; cursor: none; overflow: hidden; z-index: 2; }
+  #glStage > * { position: absolute; }
+  #glImg { display: none; }
+  #glStage[data-mode="img"] #glImg { display: block; }
+  #glDot { display: none; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #000, 0 0 0 5px var(--accent); }
+  #glStage[data-mode="cal"] #glDot { display: block; }
+  #glDot.pulse { animation: glPulse .7s ease-out; }
+  @keyframes glPulse { from { transform: scale(2.8); opacity: .35; } to { transform: scale(1); opacity: 1; } }
+  #glCross { display: none; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 4rem; color: #8b95a7; font-weight: 200; }
+  #glStage[data-mode="cross"] #glCross { display: block; }
+  #glHint { left: 0; right: 0; bottom: 34px; text-align: center; color: #8b95a7; font-size: .95rem; display: none; }
+  #glStage[data-mode="cal"] #glHint, #glStage[data-mode="msg"] #glHint { display: block; }
+  #glProg { left: 0; bottom: 0; right: 0; height: 4px; background: #11151c; }
+  #glProg i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #glStage.noprev #glPreview, #glStage.noprev #glProg { display: none; }
+  #glHead { display: none; left: 50%; top: 14px; transform: translateX(-50%); width: 260px; text-align: center; font-size: .78rem; color: #8b95a7; }
+  #glStage[data-mode="cal"] #glHead { display: block; }
+  #glHead .bar { height: 6px; border-radius: 3px; background: #1a202b; margin-top: 5px; overflow: hidden; }
+  #glHead .bar i { display: block; height: 100%; width: 0; background: var(--good); transition: width .15s, background .15s; }
+  #glPreview { right: 14px; top: 14px; width: 160px; height: 120px; border-radius: 10px; border: 3px solid var(--bad); opacity: .85; }
+  #glPreview[data-ok="1"] { border-color: var(--good); }
+  .gl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gl-tabs button[aria-pressed="true"] { background: #10303a; border-color: #1f6b7f; color: #a5f3fc; }
+  .gl-res-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .gl-res-grid { grid-template-columns: 1fr; } }
+  .gl-canvas-wrap { display: flex; justify-content: center; background: #05070a; border-radius: 10px; padding: 8px; }
+  #glCanvas { display: block; border-radius: 6px; cursor: crosshair; touch-action: none; }
+  .gl-side { display: flex; flex-direction: column; gap: 14px; }
+  .gl-ctl { display: flex; flex-direction: column; gap: 10px; font-size: .8rem; color: var(--muted); }
+  .gl-ctl label { display: flex; flex-direction: column; gap: 4px; }
+  .gl-ctl input[type=range] { width: 100%; accent-color: var(--accent); }
+  .gl-ctl b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+  .gl-stats { list-style: none; margin: 0; padding: 0; font-size: .82rem; color: var(--muted); display: grid; gap: 6px; line-height: 1.4; }
+  .gl-stats b { color: var(--text); }
+  .gl-aoi { padding: 8px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); margin-bottom: 6px; font-size: .78rem; color: var(--muted); }
+  .gl-aoi .row { display: flex; gap: 6px; margin-bottom: 4px; }
+  .gl-aoi input { flex: 1; font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-bottom-color: var(--line-2); padding: 2px 4px; min-width: 0; }
+  .gl-aoi button { padding: 1px 8px; }
+  .gl-aoi .m { font-family: var(--mono); font-size: .72rem; }
+  #glVid { display: none; background: #000; }
+  #glStage[data-mode="vid"] #glVid { display: block; }
+  .gl-tr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  .gl-tr[hidden] { display: none; }
+  .gl-tr .t { font-family: var(--mono); font-size: .8rem; color: var(--muted); min-width: 96px; }
+  .gl-tlbox { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .gl-tlbox .cv { height: 190px; }
+  #glTl { cursor: pointer; touch-action: none; }
+  .gl-moment { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; padding: 6px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c); margin-bottom: 6px; cursor: pointer; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+  .gl-moment:hover { background: #121722; }
+  .gl-moment img, .gl-moment .ph { width: 64px; height: 38px; object-fit: cover; border-radius: 5px; background: #151a23; display: block; }
+  .gl-moment b { color: var(--text); }
+  .small { font-size: .75rem; }
+  .muted { color: var(--muted); }
+  .insights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 760px) { .insights { grid-template-columns: 1fr; } }
+  .insights li {
+    display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: .86rem; line-height: 1.45;
+    padding: 9px 12px; border-radius: 10px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--line-2);
+  }
+  .insights li.good { border-left-color: var(--good); }
+  .insights li.warn { border-left-color: var(--warn); }
+  .insights li.bad  { border-left-color: var(--bad); }
+  .insights li.wide { grid-column: 1 / -1; }
+  .insight-foot { margin: 10px 2px 0; font-size: .72rem; color: var(--dim); line-height: 1.4; }
+  .teach-list { display: flex; flex-direction: column; gap: 6px; }
+  .teach-row {
+    display: grid; grid-template-columns: 140px 1fr auto auto; gap: 10px; align-items: center; font-size: .86rem;
+    padding: 7px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c);
+  }
+  .teach-row .st { font-family: var(--mono); font-size: .75rem; color: var(--muted); }
+  .teach-row .st.ok { color: var(--good); }
+  .teach-row button { padding: 5px 11px; font-size: .76rem; }
+  .teach-msg { margin: 12px 0 10px; font-size: .8rem; color: var(--muted); min-height: 1.3em; line-height: 1.45; }
+  .teach-msg.warn { color: var(--warn); }
+  .badge.bad { color: var(--bad); border-color: #6b2222; background: #260e0e; }
+  .focus-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .focus-big .num { font-family: var(--mono); font-size: 2.4rem; font-weight: 750; color: var(--accent); line-height: 1; }
+  .focus-big .lbl { font-size: .78rem; color: var(--muted); }
+  .micro-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto; }
+  .micro-item {
+    display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; font-size: .82rem;
+    padding: 6px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c);
+  }
+  .micro-item .m { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+  .micro-empty { font-size: .8rem; color: var(--dim); line-height: 1.45; }
+  .foot { max-width: 1480px; margin: 18px auto 0; font-size: .74rem; color: var(--dim); text-align: center; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">◐</div>
+      <div>
+        <h1>Reactlab</h1>
+        <p>On-device face analysis · video never leaves this browser</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <button id="labOpen" class="primary" disabled title="Load images or ads and see where a viewer looked">🔬 Gaze Lab</button>
+      <span class="pill" id="status" data-kind="loading" role="status" aria-live="polite"><i></i><span id="statusText">Loading model…</span></span>
+      <span class="chip" id="fpsTag" title="Processed frames per second">-- FPS</span>
+      <span class="chip" id="latTag" title="Model inference time per frame">-- ms</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ LEFT ============ -->
+    <section class="col">
+      <div class="card stage-card">
+        <div class="stage">
+          <video id="webcam" autoplay playsinline muted></video>
+          <canvas id="overlay" aria-label="Webcam view with face tracking overlay"></canvas>
+          <div class="stage-msg" id="stageMsg"><span>Loading local model…</span></div>
+          <div class="rec-dot" id="recDot"><span id="recTime">00:00</span></div>
+        </div>
+
+        <div class="toolbar">
+          <div class="group">
+            <button id="calibrateBtn" class="primary" disabled>Calibrate neutral<kbd>C</kbd></button>
+            <button id="resetBtn" title="Clear calibration" disabled>Reset</button>
+            <button id="pauseBtn" disabled>Pause<kbd>P</kbd></button>
+            <button id="snapBtn" disabled>Snapshot<kbd>S</kbd></button>
+            <button id="recBtn" class="danger" disabled>● Record<kbd>R</kbd></button>
+            <button id="exportBtn" disabled>Export CSV</button>
+          </div>
+          <div class="group">
+            <button class="tog" data-setting="tess" aria-pressed="true" title="Full face mesh">Mesh<kbd>M</kbd></button>
+            <button class="tog" data-setting="contours" aria-pressed="true" title="Face contours, lips, eyes, brows">Contours</button>
+            <button class="tog" data-setting="iris" aria-pressed="true">Iris</button>
+            <button class="tog" data-setting="hud" aria-pressed="true" title="Face box and emotion tag">HUD<kbd>H</kbd></button>
+            <button class="tog" data-setting="mirror" aria-pressed="true">Mirror</button>
+            <label class="sr-only" for="camSelect">Camera</label>
+            <select id="camSelect" disabled><option>Camera…</option></select>
+            <label class="range" title="Higher = faster reaction, lower = steadier">Response
+              <input type="range" id="smooth" min="10" max="80" value="35" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>In plain English</h2><span class="badge" id="insightBadge">live</span></div>
+        <ul class="insights" id="insights"><li><span>⏳</span><span>Waiting for a face…</span></li></ul>
+        <p class="insight-foot">These describe facial movement, not true feelings. People look neutral when they feel strongly, and smile when they don't.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <h2>Last 60 seconds</h2>
+          <div class="legend">
+            <span><b style="background:var(--accent)"></b>Valence</span>
+            <span><b style="background:var(--warn)"></b>Arousal</span>
+            <span><b style="background:linear-gradient(90deg,#facc15,#60a5fa,#f87171)"></b>Dominant emotion</span>
+            <span>▾ Micro-expression</span>
+          </div>
+        </div>
+        <div class="cv tl"><canvas id="timeline"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Teach expressions</h2><span class="badge" id="teachBadge">0/6 taught</span></div>
+        <div class="teach-list" id="teachList"></div>
+        <div class="teach-msg" id="teachMsg">Calibrate your neutral face first, then record each expression: a 2 s countdown, then hold it for 3 s. Teach look-alike pairs (angry / disgusted) back to back and exaggerate what makes them different.</div>
+        <div class="group">
+          <button id="profSave">Save profile…</button>
+          <button id="profLoad">Load…</button>
+          <button id="profClear">Clear all</button>
+          <button class="tog" data-setting="learned" aria-pressed="true" title="Use your taught patterns instead of the built-in formulas for taught emotions">Use learned</button>
+          <input type="file" id="profFile" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
+      <details class="card" id="rawDetails">
+        <summary><h2>Raw blendshapes (52)</h2><span>click to expand</span></summary>
+        <div class="raw-grid" id="rawGrid"></div>
+      </details>
+    </section>
+
+    <!-- ============ RIGHT ============ -->
+    <aside class="col">
+      <div class="card expr" id="exprCard">
+        <div class="card-h"><h2>Expression</h2><span class="badge warn" id="calBadge">Uncalibrated</span></div>
+        <div class="expr-main">
+          <div class="emoji" id="emoEmoji">😐</div>
+          <div>
+            <div class="emo-name" id="emoName">—</div>
+            <div class="emo-sub" id="emoSub">Waiting for face…</div>
+          </div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Affect map</h2><span class="badge" id="vaTag">V +0.00 · A +0.00</span></div>
+        <div class="cv square"><canvas id="radar"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Biometrics</h2></div>
+        <div class="tiles">
+          <div class="tile">
+            <div class="t">Blink rate</div>
+            <div class="val"><span id="blinkBpm">--</span><small>BPM</small></div>
+            <div class="sub" id="blinkSub">measuring…</div>
+          </div>
+          <div class="tile">
+            <div class="t">Blinks</div>
+            <div class="val" id="blinkTotal">0</div>
+            <div class="sub" id="blinkState">Eyes open</div>
+          </div>
+          <div class="tile">
+            <div class="t">Asymmetry</div>
+            <div class="val"><span id="asymScore">0</span><small>%</small></div>
+            <div class="sub" id="asymLabel">Balanced</div>
+            <div class="track"><i id="asymBar" style="--c:var(--good)"></i></div>
+          </div>
+          <div class="tile">
+            <div class="t">Blink duration</div>
+            <div class="val"><span id="blinkDur">--</span><small>ms</small></div>
+            <div class="sub">average, last 30</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Head pose &amp; gaze</h2><span class="badge" id="poseBadge" title="3D pose from the model's transformation matrix; calibrate to zero it">3D pose</span></div>
+        <div class="pose">
+          <div class="pose-rows">
+            <div class="prow"><span>Yaw</span><div class="cbar"><i id="yawBar"></i></div><span class="num" id="yawNum">0°</span></div>
+            <div class="prow"><span>Pitch</span><div class="cbar"><i id="pitchBar"></i></div><span class="num" id="pitchNum">0°</span></div>
+            <div class="prow"><span>Roll</span><div class="cbar"><i id="rollBar"></i></div><span class="num" id="rollNum">0°</span></div>
+          </div>
+          <div class="cv gaze"><canvas id="gaze"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Attention &amp; alertness</h2><span class="badge" id="alertBadge">Measuring…</span></div>
+        <div class="focus-big"><span class="num" id="focusNum">--</span><span class="lbl">/ 100 focus · last 30 s</span></div>
+        <div class="track"><i id="focusBar" style="--c:var(--accent)"></i></div>
+        <div class="tiles" style="margin-top:12px">
+          <div class="tile">
+            <div class="t">Eye closure (PERCLOS)</div>
+            <div class="val"><span id="perclos">--</span><small>%</small></div>
+            <div class="sub">last 60 s · &gt;8% tired</div>
+          </div>
+          <div class="tile">
+            <div class="t">Looking away</div>
+            <div class="val"><span id="awayPct">--</span><small>%</small></div>
+            <div class="sub">last 30 s</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>Micro-expressions</h2><span class="badge" id="microCount">0 detected</span></div>
+        <div class="micro-list" id="microList">
+          <div class="micro-empty">Brief 60–400 ms flashes of expression show up here. Calibrate first and face the camera; talking can trigger false flags.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <p class="foot">Shortcuts: <b>C</b> calibrate · <b>P</b> pause · <b>S</b> snapshot · <b>R</b> record · <b>M</b> mesh · <b>H</b> HUD. Expression scores are heuristics over facial muscle activations, not a diagnosis of how someone feels.</p>
+
+  <!-- ===================== GAZE LAB OVERLAY ===================== -->
+  <div class="gl" id="gl" role="dialog" aria-label="Gaze Lab">
+    <section class="gl-screen on" id="glSetup">
+      <div class="gl-wrap">
+        <div class="gl-head">
+          <div><h2 class="gl-title">🔬 Gaze Lab</h2><p class="gl-sub">Load images or ads, calibrate once, then see where a viewer looked and for how long.</p></div>
+          <div class="group"><button id="glLast" hidden>View last results</button><button id="glClose">Close ✕</button></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>1 · Stimuli</h2><span class="badge" id="glCount">0 images</span></div>
+          <label class="gl-drop" id="glDrop" for="glFiles"><b>Drop images or videos here</b> or click to choose<br><span>PNG, JPG, WebP, GIF, MP4 or WebM — several at once is fine</span></label>
+          <input type="file" id="glFiles" accept="image/*,video/*" multiple hidden />
+          <div class="gl-thumbs" id="glThumbs"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>2 · Session</h2></div>
+          <div class="gl-form">
+            <label>Seconds per image (videos play to the end)<input type="number" id="glDur" min="1" max="60" value="5" /></label>
+            <label><input type="checkbox" id="glRandom" /> Randomise order</label>
+            <label><input type="checkbox" id="glCrossChk" checked /> 1 s centre cross before each image</label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>3 · Calibration</h2><span class="badge warn" id="glCalBadge">Not calibrated</span></div>
+          <p class="gl-p" id="glCalStatus"></p>
+          <p class="gl-p" id="glEmoTip" style="color:var(--warn)"></p>
+          <ul class="gl-tips">
+            <li>Sit about 50–70 cm from the screen, face centred, lit from the front (no window behind you).</li>
+            <li>Keep your head still during calibration and the test; move only your eyes.</li>
+            <li>Webcam gaze is accurate to roughly 2–4 cm on screen: fine for "logo vs. headline vs. price", not for individual words.</li>
+          </ul>
+          <label class="gl-check"><input type="checkbox" id="glRecal" /> Recalibrate before starting</label>
+          <label class="gl-check"><input type="checkbox" id="glRecheck" checked /> Quick accuracy re-check between items (about 7 s; recalibrates automatically if accuracy has drifted)</label>
+        </div>
+        <p class="gl-err" id="glErr"></p>
+        <button class="primary gl-start" id="glStart" disabled>Start study (full screen) — Esc to abort</button>
+      </div>
+    </section>
+
+    <section class="gl-screen" id="glStage" data-mode="msg">
+      <img id="glImg" alt="" />
+      <video id="glVid" playsinline></video>
+      <div id="glDot"></div>
+      <div id="glCross">+</div>
+      <div id="glHint"></div>
+      <div id="glHead"><span id="glHeadTxt">Head steadiness</span><div class="bar"><i></i></div></div>
+      <div id="glProg"><i></i></div>
+      <canvas id="glPreview" width="160" height="120"></canvas>
+    </section>
+
+    <section class="gl-screen" id="glResults">
+      <div class="gl-wrap wide">
+        <div class="gl-head">
+          <div><h2 class="gl-title">Results</h2><p class="gl-sub" id="glResSub"></p></div>
+          <div class="group"><button id="glBack">← Setup / run again</button><button id="glClose2">Close ✕</button></div>
+        </div>
+        <div class="gl-tabs" id="glTabs"></div>
+        <div class="gl-res-grid">
+          <div class="card">
+            <div class="gl-canvas-wrap" id="glCanvasWrap"><canvas id="glCanvas"></canvas></div>
+            <video id="glResVid" playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+            <div class="gl-tr" id="glTransport" hidden>
+              <button id="glPlay">▶ Play</button>
+              <span class="t" id="glTime">0:00 / 0:00</span>
+              <button class="tog" id="glReplay" aria-pressed="true" title="Show where the viewer was looking as the video plays">Gaze dot</button>
+              <button class="tog" id="glFollow" aria-pressed="false" title="Heatmap and gaze plot follow the playhead (±1 s)">Heat follows playhead</button>
+            </div>
+            <p class="gl-sub small">Drag on the picture to draw an area of interest (AOI).</p>
+            <div class="gl-tlbox">
+              <div class="card-h"><h2>Reaction timeline</h2>
+                <div class="legend"><span><b style="background:linear-gradient(90deg,#facc15,#c084fc,#f87171)"></b>Expression strength (colour = emotion)</span><span><b style="background:#fff"></b>Engagement</span><span>▾ Micro-expression</span><span>① Reaction moment</span></div>
+              </div>
+              <div class="cv"><canvas id="glTl"></canvas></div>
+              <p class="gl-sub small">Engagement = looking at the stimulus × (35% base + 65% expression strength), smoothed over 1 s. It's a rough composite for comparing moments within one viewing, not an absolute score. Amber strip = looking away; grey = face not visible. Click the timeline to jump (videos).</p>
+            </div>
+          </div>
+          <div class="gl-side">
+            <div class="card">
+              <div class="card-h"><h2>View</h2><span class="badge" id="glQual">—</span></div>
+              <div class="gl-ctl">
+                <label>From <b id="glFromV">0.0 s</b><input type="range" id="glFrom" min="0" max="5" step="0.1" value="0" /></label>
+                <label>To <b id="glToV">5.0 s</b><input type="range" id="glTo" min="0" max="5" step="0.1" value="5" /></label>
+                <label>Heat opacity<input type="range" id="glOpacity" min="10" max="100" value="70" /></label>
+                <label>Spread <b id="glSpreadV"></b><input type="range" id="glSpread" min="2" max="20" step="0.5" value="6" /></label>
+                <div class="group">
+                  <button class="tog" id="glTogHeat" aria-pressed="true">Heatmap</button>
+                  <button class="tog" id="glTogFix" aria-pressed="true">Gaze plot</button>
+                  <button class="tog" id="glTogAoi" aria-pressed="true">AOIs</button>
+                </div>
+              </div>
+            </div>
+            <div class="card"><div class="card-h"><h2>Summary</h2></div><ul class="gl-stats" id="glStats"></ul></div>
+            <div class="card"><div class="card-h"><h2>Reaction moments</h2></div><div id="glMoments"></div></div>
+            <div class="card"><div class="card-h"><h2>Areas of interest</h2></div><div id="glAois"><p class="gl-sub small">None yet.</p></div></div>
+            <div class="card"><div class="group"><button id="glPng">Export PNG</button><button id="glCsv">Samples CSV</button><button id="glAoiCsv">AOI CSV</button><button id="glRxCsv">Reaction CSV</button></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import * as mp from "./vision_bundle.mjs";
+    const { FaceLandmarker, FilesetResolver, DrawingUtils } = mp.default ?? mp;
+
+    /* ------------------------------------------------------------------ *
+     * Helpers
+     * ------------------------------------------------------------------ */
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+    const fmtSigned = (v, d = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+
+    const video = $("webcam");
+    const canvas = $("overlay");
+    const ctx = canvas.getContext("2d");
+
+    /** Create a HiDPI-aware drawing surface that tracks its element's size. */
+    function surface(el) {
+      const s = { el, ctx: el.getContext("2d"), w: 0, h: 0 };
+      const resize = () => {
+        const r = el.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        s.w = r.width; s.h = r.height;
+        el.width = Math.max(1, Math.round(r.width * dpr));
+        el.height = Math.max(1, Math.round(r.height * dpr));
+        s.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      new ResizeObserver(resize).observe(el);
+      resize();
+      return s;
+    }
+    const radarS = surface($("radar"));
+    const tlS = surface($("timeline"));
+    const gazeS = surface($("gaze"));
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h);
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Settings (persisted)
+     * ------------------------------------------------------------------ */
+    const SKEY = "bets.settings.v2";
+    const settings = Object.assign(
+      { tess: true, contours: true, iris: true, hud: true, mirror: true, smooth: 35, learned: true },
+      (() => { try { return JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch { return {}; } })()
+    );
+    const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch {} };
+
+    document.querySelectorAll("[data-setting]").forEach((btn) => {
+      const k = btn.dataset.setting;
+      btn.setAttribute("aria-pressed", String(!!settings[k]));
+      btn.addEventListener("click", () => {
+        settings[k] = !settings[k];
+        btn.setAttribute("aria-pressed", String(settings[k]));
+        saveSettings();
+      });
+    });
+    const smoothEl = $("smooth");
+    smoothEl.value = settings.smooth;
+    smoothEl.addEventListener("input", () => { settings.smooth = +smoothEl.value; saveSettings(); });
+    const toggleSetting = (k) => document.querySelector(`[data-setting="${k}"]`).click();
+
+    /* ------------------------------------------------------------------ *
+     * Status UI
+     * ------------------------------------------------------------------ */
+    const statusEl = $("status"), statusText = $("statusText"), stageMsg = $("stageMsg");
+    function setStatus(kind, text) {
+      statusEl.dataset.kind = kind;
+      statusText.textContent = text;
+    }
+    function setStageMsg(html, mode = "") {
+      if (!html) { stageMsg.hidden = true; return; }
+      stageMsg.hidden = false;
+      stageMsg.className = "stage-msg " + mode;
+      stageMsg.innerHTML = `<span>${html}</span>`;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Emotion model
+     * ------------------------------------------------------------------ */
+    // va = anchor on the valence/arousal circumplex
+    const EMOTIONS = [
+      { key: "happy",     label: "Happy",     emoji: "😄", color: "#facc15", va: [ 0.80,  0.50] },
+      { key: "sad",       label: "Sad",       emoji: "😢", color: "#60a5fa", va: [-0.70, -0.50] },
+      { key: "angry",     label: "Angry",     emoji: "😠", color: "#f87171", va: [-0.60,  0.70] },
+      { key: "surprised", label: "Surprised", emoji: "😲", color: "#c084fc", va: [ 0.10,  0.90] },
+      { key: "disgusted", label: "Disgusted", emoji: "🤢", color: "#a3e635", va: [-0.70,  0.20] },
+      { key: "fearful",   label: "Fearful",   emoji: "😨", color: "#fb923c", va: [-0.70,  0.80] },
+      { key: "neutral",   label: "Neutral",   emoji: "😐", color: "#94a3b8", va: [ 0.00,  0.00] },
+    ];
+    const EMO = Object.fromEntries(EMOTIONS.map((e) => [e.key, e]));
+
+    // Build the bars once
+    const barsEl = $("bars");
+    const barRefs = {};
+    for (const e of EMOTIONS) {
+      const row = document.createElement("div");
+      row.className = "bar-row";
+      row.style.setProperty("--c", e.color);
+      row.innerHTML = `<span class="n"><span>${e.emoji}</span>${e.label}</span><div class="track"><i></i></div><span class="v">0%</span>`;
+      barsEl.appendChild(row);
+      barRefs[e.key] = { row, fill: row.querySelector("i"), val: row.querySelector(".v") };
+    }
+
+    /** Map baseline-subtracted blendshapes -> raw 0..1 intensity per emotion. */
+    function expressionScores(s) {
+      const g = (k) => s[k] || 0;
+      const a = (l, r) => (g(l) + g(r)) / 2;
+      const smile = a("mouthSmileLeft", "mouthSmileRight");
+      const frown = a("mouthFrownLeft", "mouthFrownRight");
+      const browDown = a("browDownLeft", "browDownRight");
+      const browOuterUp = a("browOuterUpLeft", "browOuterUpRight");
+      const eyeWide = a("eyeWideLeft", "eyeWideRight");
+      const squint = a("eyeSquintLeft", "eyeSquintRight");
+      const cheek = a("cheekSquintLeft", "cheekSquintRight");
+      const sneer = a("noseSneerLeft", "noseSneerRight");
+      const press = a("mouthPressLeft", "mouthPressRight");
+      const stretch = a("mouthStretchLeft", "mouthStretchRight");
+      const upperUp = a("mouthUpperUpLeft", "mouthUpperUpRight");
+      const jaw = g("jawOpen"), innerUp = g("browInnerUp"), shrug = g("mouthShrugLower");
+
+      return {
+        happy:     smile * 1.5 + cheek * 0.4,
+        sad:       innerUp * 0.9 + frown * 1.5 + shrug * 0.5 - smile * 0.8,
+        angry:     browDown * 1.3 + press * 0.6 + sneer * 0.4 + squint * 0.3 - innerUp * 0.5,
+        surprised: jaw * 0.9 + eyeWide * 0.9 + (innerUp + browOuterUp) * 0.4 - browDown * 0.5,
+        disgusted: sneer * 1.4 + upperUp * 0.5,
+        fearful:   eyeWide * 0.9 + innerUp * 0.7 + stretch * 0.8 - smile * 0.6,
+      };
+    }
+
+    /* ------------------------------------------------------------------ *
+     * State
+     * ------------------------------------------------------------------ */
+    const smoothed = Object.fromEntries(EMOTIONS.map((e) => [e.key, 0]));
+    smoothed.neutral = 1;
+    let currentLabel = "neutral", candLabel = null, candCount = 0;
+    let smoothV = 0, smoothA = 0;
+
+    // Calibration
+    const CAL_FRAMES = 45;
+    let baseline = {};
+    let poseBase = { yaw: 0, pitch: 0 };
+    let calib = { left: 0, acc: {}, yaw: 0, pitch: 0 };
+    let calibrated = false;
+
+    // Blink tracking
+    const blink = { closed: false, closedAt: 0, total: 0, times: [], durs: [], trackedSec: 0, lastT: 0 };
+
+    // Latest computed frame (consumed by the UI ticker)
+    let latest = null;
+    let lastFaceAt = -Infinity;
+    let paused = false;
+
+    // Timeline & recording
+    const WINDOW_MS = 60000;
+    const tl = []; // {t, v, a, c}
+    const rec = { on: false, rows: [], start: 0 };
+    const MAX_ROWS = 36000; // ~1h at 10 Hz
+
+    /* ------------------------------------------------------------------ *
+     * Per-frame analysis
+     * ------------------------------------------------------------------ */
+    function updateBlink(raw, now) {
+      const dt = blink.lastT ? Math.min(0.25, (now - blink.lastT) / 1000) : 0;
+      blink.lastT = now;
+      blink.trackedSec += dt;
+
+      const v = ((raw.eyeBlinkLeft || 0) + (raw.eyeBlinkRight || 0)) / 2;
+      if (!blink.closed && v > 0.55) {
+        blink.closed = true; blink.closedAt = now;
+      } else if (blink.closed && v < 0.35) {
+        blink.closed = false;
+        const d = now - blink.closedAt;
+        if (d >= 40 && d <= 800) { // ignore glitches and long closures (not a blink)
+          blink.total++; blink.times.push(now);
+          blink.durs.push(d); if (blink.durs.length > 30) blink.durs.shift();
+        }
+      }
+      while (blink.times.length && now - blink.times[0] > 60000) blink.times.shift();
+
+      const windowSec = Math.min(60, blink.trackedSec);
+      const bpm = windowSec >= 10 ? Math.round((blink.times.length / windowSec) * 60) : null;
+      const avgDur = blink.durs.length ? Math.round(blink.durs.reduce((x, y) => x + y, 0) / blink.durs.length) : null;
+      const longClosed = blink.closed && now - blink.closedAt > 800;
+      return { bpm, avgDur, closed: blink.closed, longClosed };
+    }
+
+    function asymmetry(s) {
+      const g = (k) => s[k] || 0;
+      const smile = Math.abs(g("mouthSmileLeft") - g("mouthSmileRight")) * 1.4;
+      const brow = Math.abs(g("browOuterUpLeft") - g("browOuterUpRight")) * 1.3;
+      const dimple = Math.abs(g("mouthDimpleLeft") - g("mouthDimpleRight")) * 1.1;
+      const pct = Math.round(clamp(smile + brow + dimple) * 100);
+      let label = "Symmetric", color = "var(--good)";
+      if (pct > 45) { label = brow > smile ? "Skeptical brow" : "Smirk / contempt"; color = "var(--warn)"; }
+      else if (pct > 22) { label = "Slight asymmetry"; color = "var(--accent-2)"; }
+      return { pct, label, color };
+    }
+
+    /**
+     * Head pose in degrees. Positive = user's left / up / tilted to user's left.
+     * Uses the model's 4x4 facial transformation matrix when available (true 3D pose);
+     * otherwise falls back to landmark geometry. Yaw and roll signs are auto-checked against
+     * the landmark estimate and flipped if the matrix convention turns out to be inverted.
+     * Pitch has no independent reference, so POSE_SIGN.pitch can be flipped by hand.
+     */
+    const POSE_SIGN = { yaw: 1, pitch: 1, roll: 1 };
+    const signVote = { yaw: 0, roll: 0 };
+    const RAD = 180 / Math.PI;
+    function headPose(lm, w, h, m) {
+      const L = lm[234], R = lm[454], N = lm[1], eL = lm[33], eR = lm[263], chin = lm[152];
+      const width = Math.abs(R.x - L.x) || 1e-6;
+      const eyeMidY = (eL.y + eR.y) / 2;
+      const lmYaw = ((N.x - (L.x + R.x) / 2) / width) * 150;
+      const lmPitch = (0.52 - (N.y - eyeMidY) / ((chin.y - eyeMidY) || 1e-6)) * 140;
+      const lmRoll = Math.atan2((eR.y - eL.y) * h, (eR.x - eL.x) * w) * RAD;
+
+      if (m && m.length >= 16) {
+        // column-major 4x4: R[row][col] = m[col * 4 + row]; normalise columns to strip scale
+        const c1 = Math.hypot(m[4], m[5], m[6]) || 1, c2 = Math.hypot(m[8], m[9], m[10]) || 1;
+        const r02 = m[8] / c2, r12 = m[9] / c2, r22 = m[10] / c2, r01 = m[4] / c1, r11 = m[5] / c1;
+        const yaw = Math.atan2(r02, r22) * RAD;
+        const pitch = Math.atan2(r12, Math.hypot(r02, r22)) * RAD;
+        const roll = Math.atan2(r01, r11) * RAD;
+        for (const [axis, val, ref] of [["yaw", yaw, lmYaw], ["roll", roll, lmRoll]]) {
+          if (Math.abs(val) > 10 && Math.abs(ref) > 10) {
+            signVote[axis] = clamp(signVote[axis] + Math.sign(val * POSE_SIGN[axis]) * Math.sign(ref), -60, 60);
+            if (signVote[axis] <= -30) { POSE_SIGN[axis] *= -1; signVote[axis] = 0; }
+          }
+        }
+        return { yaw: yaw * POSE_SIGN.yaw, pitch: pitch * POSE_SIGN.pitch, roll: roll * POSE_SIGN.roll, matrix: true };
+      }
+      return { yaw: lmYaw, pitch: lmPitch, roll: lmRoll, matrix: false };
+    }
+
+    /* ---- Learned expression profile ("Teach expressions") ----
+     * For each taught emotion we store the mean blendshape vector (baseline-subtracted) of a 3 s recording.
+     * A live frame x is scored against a template t by
+     *     (how much of t is present)  x  (how well the shape matches)^3
+     *   = clamp(x.t / |t|^2)          x  max(0, cos(x, t))^3
+     * so a similar-but-different face (e.g. disgust vs anger) is penalised by the cosine term.
+     * Taught emotions override the built-in formulas; untaught ones keep using them. */
+    const FEATURES = "browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft cheekSquintRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight".split(" "); // blink + eye-look excluded on purpose
+    const TEACHABLE = EMOTIONS.filter((e) => e.key !== "neutral");
+    const LSKEY = "bets.profile.v1";
+    const READY_MS = 2000, CAPTURE_MS = 3000;
+    let profile = null; // { emotions: { key: { mean, norm, n } } }
+    const teach = { key: null, phase: "idle", t0: 0, samples: [] };
+
+    const vec = (s) => FEATURES.map((n) => s[n] || 0);
+    const dot = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += a[i] * b[i]; return t; };
+    function learnedScore(x, t) {
+      const nx = Math.sqrt(dot(x, x));
+      if (nx < 1e-4) return 0;
+      const d = dot(x, t.mean);
+      return clamp(d / (t.norm * t.norm)) * Math.pow(Math.max(0, d / (nx * t.norm)), 3);
+    }
+
+    const teachListEl = $("teachList"), teachMsgEl = $("teachMsg"), teachRows = {};
+    function teachMsg(text, warn = false) { teachMsgEl.textContent = text; teachMsgEl.classList.toggle("warn", warn); }
+    for (const e of TEACHABLE) {
+      const row = document.createElement("div");
+      row.className = "teach-row"; row.style.setProperty("--c", e.color);
+      row.innerHTML = `<span>${e.emoji} ${e.label}</span><span class="st"></span><button class="rec">Record</button><button class="clr" title="Forget this expression">✕</button>`;
+      teachListEl.appendChild(row);
+      const r = { st: row.querySelector(".st"), rec: row.querySelector(".rec"), clr: row.querySelector(".clr") };
+      r.rec.addEventListener("click", () => startTeach(e.key));
+      r.clr.addEventListener("click", () => { if (profile) delete profile.emotions[e.key]; persistLocal(); renderTeach(); });
+      teachRows[e.key] = r;
+    }
+
+    function renderTeach() {
+      const busy = teach.phase !== "idle";
+      let count = 0;
+      for (const e of TEACHABLE) {
+        const t = profile?.emotions[e.key], r = teachRows[e.key];
+        if (t) count++;
+        if (!(busy && teach.key === e.key)) { r.st.textContent = t ? `✓ ${t.n} frames` : "not taught"; r.st.className = "st" + (t ? " ok" : ""); }
+        r.rec.textContent = t ? "Re-record" : "Record";
+        r.rec.disabled = busy || !calibrated;
+        r.rec.title = calibrated ? "" : "Calibrate neutral first";
+        r.clr.disabled = busy || !t;
+      }
+      $("teachBadge").textContent = `${count}/${TEACHABLE.length} taught`;
+      $("teachBadge").className = "badge" + (count ? " ok" : "");
+    }
+
+    function startTeach(key) {
+      if (!calibrated) return teachMsg("Calibrate your neutral face first (press C).", true);
+      if (!latest) return teachMsg("No face detected.", true);
+      Object.assign(teach, { key, phase: "ready", t0: performance.now(), samples: [] });
+      teachMsg(`Make your ${EMO[key].label.toLowerCase()} face and hold it — recording starts in 2 s.`);
+      renderTeach();
+    }
+    /** Called once per analysed frame with the baseline-subtracted feature vector. */
+    function teachFrame(x, gate, now) {
+      if (teach.phase === "ready" && now - teach.t0 >= READY_MS) { teach.phase = "capture"; teach.t0 = now; }
+      if (teach.phase !== "capture") return;
+      if (gate >= 0.8) teach.samples.push({ t: now - teach.t0, v: x });
+      if (now - teach.t0 >= CAPTURE_MS) finishTeach();
+    }
+    function finishTeach() {
+      const key = teach.key, label = EMO[key].label;
+      const usable = teach.samples.filter((p) => p.t > 500); // skip the onset
+      teach.phase = "idle";
+      if (usable.length < 20) { teachMsg("Not enough frames captured — keep your face centred and facing the camera, then retry.", true); return renderTeach(); }
+      const mean = new Array(FEATURES.length).fill(0);
+      for (const p of usable) for (let i = 0; i < mean.length; i++) mean[i] += p.v[i];
+      for (let i = 0; i < mean.length; i++) mean[i] /= usable.length;
+      const norm = Math.sqrt(dot(mean, mean));
+      if (norm < 0.25) { teachMsg(`That ${label.toLowerCase()} was too subtle — exaggerate it a little and retry.`, true); return renderTeach(); }
+      profile ??= { emotions: {} };
+      profile.emotions[key] = { mean, norm, n: usable.length };
+      persistLocal();
+      // warn when two taught patterns are nearly the same shape
+      let worst = null;
+      for (const k in profile.emotions) {
+        if (k === key) continue;
+        const o = profile.emotions[k], c = dot(mean, o.mean) / (norm * o.norm);
+        if (c > 0.85 && (!worst || c > worst.c)) worst = { k, c };
+      }
+      renderTeach();
+      if (worst) teachMsg(`${label} learned, but it looks ${Math.round(worst.c * 100)}% like ${EMO[worst.k].label}. Re-record both and exaggerate what makes them different.`, true);
+      else teachMsg(`${label} learned from ${usable.length} frames. Don't forget to Save profile… to keep it in a file.`);
+    }
+    function updateTeachProgress(now, haveFace) {
+      if (teach.phase === "idle") return;
+      if (!haveFace) { teach.phase = "idle"; teachMsg("Lost your face — try again.", true); return renderTeach(); }
+      const r = teachRows[teach.key];
+      r.st.className = "st";
+      r.st.textContent = teach.phase === "ready"
+        ? `get ready… ${Math.max(1, Math.ceil((READY_MS - (now - teach.t0)) / 1000))}`
+        : `hold it… ${Math.min(100, Math.round(((now - teach.t0) / CAPTURE_MS) * 100))}%`;
+    }
+    function drawTeachBanner(W) {
+      const e = EMO[teach.key], now = performance.now(), k = W / 960;
+      const text = teach.phase === "ready"
+        ? `Get ready — ${e.emoji} ${e.label} in ${Math.max(1, Math.ceil((READY_MS - (now - teach.t0)) / 1000))}`
+        : `Hold ${e.emoji} ${e.label}…  ${Math.min(100, Math.round(((now - teach.t0) / CAPTURE_MS) * 100))}%`;
+      ctx.font = `700 ${18 * k}px system-ui, sans-serif`;
+      const w = ctx.measureText(text).width + 36 * k, h = 38 * k, x = (W - w) / 2, y = 14 * k;
+      ctx.fillStyle = "rgba(8,10,14,.9)"; roundRect(ctx, x, y, w, h, 12 * k); ctx.fill();
+      ctx.strokeStyle = e.color; ctx.lineWidth = 2 * k; ctx.stroke();
+      ctx.fillStyle = "#fff"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillText(text, x + 18 * k, y + h / 2 + 1);
+    }
+
+    /* ---- Profile persistence: profile.json next to index.html (auto-loaded), plus a localStorage backup ---- */
+    function profileJson() {
+      return {
+        version: 1, saved: new Date().toISOString(), features: FEATURES, baseline, poseBase,
+        emotions: Object.fromEntries(Object.entries(profile?.emotions || {}).map(([k, t]) => [k, { mean: t.mean.map((v) => +v.toFixed(4)), n: t.n }])),
+      };
+    }
+    function persistLocal() { try { localStorage.setItem(LSKEY, JSON.stringify(profileJson())); } catch {} }
+    function applyProfile(obj) {
+      if (!obj || obj.version !== 1 || typeof obj.emotions !== "object") throw new Error("Not a valid profile file");
+      const idx = (obj.features || FEATURES).map((n) => FEATURES.indexOf(n)); // file column -> our column
+      const emotions = {};
+      for (const [k, t] of Object.entries(obj.emotions)) {
+        if (!EMO[k] || k === "neutral" || !Array.isArray(t.mean)) continue;
+        const mean = new Array(FEATURES.length).fill(0);
+        t.mean.forEach((v, i) => { if (idx[i] >= 0) mean[idx[i]] = v; });
+        emotions[k] = { mean, norm: Math.sqrt(dot(mean, mean)), n: t.n || 0 };
+      }
+      profile = { emotions };
+      if (!calibrated && obj.baseline && Object.keys(obj.baseline).length) {
+        baseline = obj.baseline; poseBase = obj.poseBase || { yaw: 0, pitch: 0 }; calibrated = true;
+        finishCalibrationUi();
+        $("calBadge").textContent = "Calibrated · from profile";
+      }
+      renderTeach();
+    }
+    async function loadInitialProfile() {
+      try {
+        const r = await fetch("./profile.json", { cache: "no-store" });
+        if (r.ok) { applyProfile(await r.json()); teachMsg("Loaded profile.json from this folder."); return; }
+      } catch (err) { console.warn("profile.json not loaded", err); }
+      try {
+        const raw = localStorage.getItem(LSKEY);
+        if (raw) { applyProfile(JSON.parse(raw)); teachMsg("Restored your last profile from browser storage."); }
+      } catch {}
+    }
+    let fileHandle = null;
+    async function saveProfile() {
+      if (!profile || !Object.keys(profile.emotions).length) return teachMsg("Nothing to save yet — teach at least one expression.", true);
+      const text = JSON.stringify(profileJson(), null, 2);
+      if (window.showSaveFilePicker) {
+        try {
+          fileHandle ??= await window.showSaveFilePicker({ suggestedName: "profile.json", types: [{ description: "Expression profile", accept: { "application/json": [".json"] } }] });
+          const w = await fileHandle.createWritable(); await w.write(text); await w.close();
+          return teachMsg(`Saved to ${fileHandle.name}. Keep it next to index.html as profile.json and it loads automatically.`);
+        } catch (err) { if (err.name === "AbortError") return; fileHandle = null; console.warn("File picker save failed, downloading instead", err); }
+      }
+      download(new Blob([text], { type: "application/json" }), "profile.json");
+      teachMsg("Downloaded profile.json — move it next to index.html and it loads automatically on startup.");
+    }
+    $("profSave").addEventListener("click", saveProfile);
+    $("profLoad").addEventListener("click", () => $("profFile").click());
+    $("profFile").addEventListener("change", async (e) => {
+      const f = e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      try { applyProfile(JSON.parse(await f.text())); persistLocal(); teachMsg(`Loaded ${f.name}.`); }
+      catch (err) { teachMsg(`Couldn't load that file: ${err.message}`, true); }
+    });
+    $("profClear").addEventListener("click", () => {
+      profile = null; persistLocal(); renderTeach();
+      teachMsg("Cleared all taught expressions. (A saved profile.json file is not touched.)");
+    });
+    renderTeach();
+
+    /* ---- Micro-expression detector ----
+     * Per emotion: a quiet period (>=300 ms below 0.15), then a fast rise above 0.30 that falls
+     * back below 0.15 within 60-400 ms. Longer expressions are "macro" and ignored.
+     * Works on the UNSMOOTHED intensity, so it is independent of the Response slider. */
+    const micro = Object.fromEntries(EMOTIONS.filter((e) => e.key !== "neutral").map((e) =>
+      [e.key, { st: "idle", lowSince: null, riseAt: null, quietLen: 0, start: 0, peak: 0 }]));
+    const microEvents = [];
+    let microFlash = null, microTotal = 0, microDirty = false, microPending = "";
+    function detectMicro(inst, now, gate) {
+      for (const k in micro) {
+        const m = micro[k];
+        if (gate < 0.6) { m.st = "idle"; m.lowSince = null; m.riseAt = null; continue; } // off-axis: unreliable
+        const v = inst[k];
+        if (m.st === "idle") {
+          if (v < 0.15) { if (m.lowSince == null) m.lowSince = now; m.riseAt = null; }
+          else {
+            if (m.riseAt == null) { m.riseAt = now; m.quietLen = m.lowSince != null ? now - m.lowSince : 0; m.lowSince = null; }
+            if (v >= 0.30 && m.quietLen >= 300 && now - m.riseAt <= 200) { m.st = "on"; m.start = m.riseAt; m.peak = v; }
+          }
+        } else if (m.st === "on") {
+          m.peak = Math.max(m.peak, v);
+          if (v < 0.15) {
+            const dur = now - m.start;
+            if (dur >= 60 && dur <= 400) {
+              microEvents.unshift({ t: now, key: k, peak: m.peak, dur });
+              if (microEvents.length > 40) microEvents.pop();
+              microFlash = { key: k, until: now + 1800 };
+              microPending = k; microTotal++; microDirty = true;
+            }
+            m.st = "idle"; m.lowSince = now; m.riseAt = null;
+          } else if (now - m.start > 400) m.st = "macro";
+        } else if (v < 0.15) { m.st = "idle"; m.lowSince = now; m.riseAt = null; }
+      }
+    }
+
+    function gaze(raw) {
+      const g = (k) => raw[k] || 0;
+      const x = ((g("eyeLookOutLeft") + g("eyeLookInRight")) - (g("eyeLookInLeft") + g("eyeLookOutRight"))) / 2;
+      const y = ((g("eyeLookUpLeft") + g("eyeLookUpRight")) - (g("eyeLookDownLeft") + g("eyeLookDownRight"))) / 2;
+      return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+    }
+
+    function analyse(categories, landmarks, now, matrix) {
+      const raw = {};
+      for (const c of categories) raw[c.categoryName] = c.score;
+      const pose = headPose(landmarks, canvas.width, canvas.height, matrix);
+
+      // --- calibration capture ---
+      if (calib.left > 0) {
+        for (const k in raw) calib.acc[k] = (calib.acc[k] || 0) + raw[k];
+        calib.yaw += pose.yaw; calib.pitch += pose.pitch;
+        calib.left--;
+        $("calibrateBtn").firstChild.textContent = `Hold still… ${Math.round(((CAL_FRAMES - calib.left) / CAL_FRAMES) * 100)}%`;
+        if (calib.left === 0) {
+          baseline = {};
+          for (const k in calib.acc) baseline[k] = calib.acc[k] / CAL_FRAMES;
+          poseBase = { yaw: calib.yaw / CAL_FRAMES, pitch: calib.pitch / CAL_FRAMES };
+          calibrated = true;
+          finishCalibrationUi();
+        }
+      }
+
+      // --- baseline-subtracted activations ---
+      const s = {};
+      for (const k in raw) s[k] = Math.max(0, raw[k] - (baseline[k] || 0));
+
+      // --- emotions (EMA smoothing + hysteresis) ---
+      const alpha = settings.smooth / 100;
+      const yaw = clamp(pose.yaw - poseBase.yaw, -90, 90);
+      const pitch = clamp(pose.pitch - poseBase.pitch, -60, 60);
+      // Expressions are unreliable when the head is turned far from the camera:
+      // fade confidence out between 30° yaw / 25° pitch and freeze the estimate when it is nearly gone.
+      const gate = clamp(1 - Math.max(Math.abs(yaw) - 30, 0) / 25) * clamp(1 - Math.max(Math.abs(pitch) - 25, 0) / 20);
+      const instant = expressionScores(s);
+      const x = vec(s);
+      teachFrame(x, gate, now);
+      if (settings.learned && calibrated && profile) {
+        for (const k in profile.emotions) instant[k] = learnedScore(x, profile.emotions[k]);
+      }
+      const inst = {};
+      for (const k in instant) inst[k] = clamp(instant[k]);
+      detectMicro(inst, now, gate);
+      if (gate >= 0.3) for (const k in inst) smoothed[k] += (inst[k] * gate - smoothed[k]) * alpha;
+      let maxOther = 0;
+      for (const k in inst) maxOther = Math.max(maxOther, smoothed[k]);
+      smoothed.neutral = clamp(1 - maxOther * 1.8);
+
+      let top = "neutral";
+      for (const e of EMOTIONS) if (smoothed[e.key] > smoothed[top]) top = e.key;
+      if (top === currentLabel) { candLabel = null; }
+      else if (smoothed[top] > smoothed[currentLabel] + 0.06) {
+        if (candLabel === top) candCount++; else { candLabel = top; candCount = 1; }
+        if (candCount >= 4) { currentLabel = top; candLabel = null; }
+      } else candLabel = null;
+
+      // --- valence / arousal from the circumplex anchors ---
+      let tv = 0, ta = 0;
+      for (const e of EMOTIONS) { tv += smoothed[e.key] * e.va[0]; ta += smoothed[e.key] * e.va[1]; }
+      smoothV += (clamp(tv, -1, 1) - smoothV) * 0.25;
+      smoothA += (clamp(ta, -1, 1) - smoothA) * 0.25;
+
+      // --- biometrics ---
+      const b = updateBlink(raw, now);
+      const asym = asymmetry(s);
+      const gz = gaze(raw);
+
+      return {
+        label: currentLabel,
+        scores: { ...smoothed },
+        v: smoothV, a: smoothA,
+        blink: b, blinkTotal: blink.total,
+        asym,
+        yaw, pitch, roll: pose.roll,
+        yawRaw: pose.yaw, pitchRaw: pose.pitch, // not baseline-relative: the Gaze Lab must not depend on the dashboard's neutral calibration
+        poseMatrix: pose.matrix, gate,
+        closure: ((raw.eyeBlinkLeft || 0) + (raw.eyeBlinkRight || 0)) / 2,
+        gaze: gz,
+        raw,
+      };
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Calibration UI
+     * ------------------------------------------------------------------ */
+    const calBtn = $("calibrateBtn"), resetBtn = $("resetBtn");
+    function startCalibration() {
+      if (calib.left > 0 || !latest) return;
+      calib = { left: CAL_FRAMES, acc: {}, yaw: 0, pitch: 0 };
+      calBtn.disabled = true;
+      calBtn.firstChild.textContent = "Hold still… 0%";
+    }
+    function finishCalibrationUi() {
+      calBtn.disabled = false;
+      calBtn.firstChild.textContent = "Recalibrate";
+      resetBtn.disabled = false;
+      $("calBadge").textContent = "Calibrated";
+      $("calBadge").className = "badge ok";
+      renderTeach();
+    }
+    calBtn.addEventListener("click", startCalibration);
+    resetBtn.addEventListener("click", () => {
+      baseline = {}; poseBase = { yaw: 0, pitch: 0 }; calibrated = false;
+      calBtn.firstChild.textContent = "Calibrate neutral";
+      resetBtn.disabled = true;
+      $("calBadge").textContent = "Uncalibrated";
+      $("calBadge").className = "badge warn";
+      renderTeach();
+    });
+
+    /* ------------------------------------------------------------------ *
+     * Drawing: video + mesh + HUD
+     * ------------------------------------------------------------------ */
+    let drawingUtils = null;
+
+    function drawFrame(results, state) {
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      if (settings.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(video, 0, 0, W, H);
+
+      const lm = results.faceLandmarks?.[0];
+      if (lm && drawingUtils) {
+        if (settings.tess) drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_TESSELATION, { color: "#ffffff22", lineWidth: 1 });
+        if (settings.contours) drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_CONTOURS, { color: "#5eead4aa", lineWidth: 1.6 });
+        if (settings.iris) {
+          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_LEFT_IRIS, { color: "#38bdf8", lineWidth: 1.6 });
+          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_RIGHT_IRIS, { color: "#38bdf8", lineWidth: 1.6 });
+        }
+      }
+      ctx.restore();
+
+      if (lm && state && settings.hud) drawHud(lm, state, W, H);
+      if (teach.phase !== "idle") drawTeachBanner(W);
+    }
+
+    function drawHud(lm, state, W, H) {
+      let minX = 1, minY = 1, maxX = 0, maxY = 0;
+      for (const p of lm) {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+      }
+      const padX = (maxX - minX) * 0.08, padY = (maxY - minY) * 0.1;
+      let x0 = (minX - padX) * W, x1 = (maxX + padX) * W;
+      const y0 = (minY - padY) * H, y1 = (maxY + padY * 0.6) * H;
+      if (settings.mirror) [x0, x1] = [W - x1, W - x0];
+
+      const k = W / 960;
+      const e = EMO[state.label];
+      const len = Math.min(x1 - x0, y1 - y0) * 0.18;
+      ctx.strokeStyle = e.color; ctx.lineWidth = 3 * k; ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + len); ctx.lineTo(x0, y0); ctx.lineTo(x0 + len, y0);
+      ctx.moveTo(x1 - len, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + len);
+      ctx.moveTo(x1, y1 - len); ctx.lineTo(x1, y1); ctx.lineTo(x1 - len, y1);
+      ctx.moveTo(x0 + len, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - len);
+      ctx.stroke();
+
+      const text = `${e.emoji}  ${e.label}  ${Math.round(state.scores[state.label] * 100)}%`;
+      ctx.font = `600 ${15 * k}px system-ui, sans-serif`;
+      const tw = ctx.measureText(text).width;
+      const bw = tw + 24 * k, bh = 30 * k;
+      let bx = clamp(x0, 6, W - bw - 6), by = y0 - bh - 8 * k;
+      if (by < 6) by = y0 + 8 * k;
+      ctx.fillStyle = "rgba(8,10,14,.82)"; roundRect(ctx, bx, by, bw, bh, 9 * k); ctx.fill();
+      ctx.strokeStyle = e.color; ctx.lineWidth = 1.2 * k; ctx.stroke();
+      ctx.fillStyle = "#f3f4f6"; ctx.textBaseline = "middle";
+      ctx.fillText(text, bx + 12 * k, by + bh / 2 + 1);
+
+      if (microFlash && performance.now() < microFlash.until) {
+        const mt = `⚡ micro-expression · ${EMO[microFlash.key].label}`;
+        ctx.font = `600 ${12 * k}px system-ui, sans-serif`;
+        const mw = ctx.measureText(mt).width + 18 * k, mh = 24 * k;
+        const my = Math.min(y1 + 8 * k, H - mh - 6);
+        ctx.fillStyle = "rgba(8,10,14,.88)"; roundRect(ctx, bx, my, mw, mh, 8 * k); ctx.fill();
+        ctx.strokeStyle = EMO[microFlash.key].color; ctx.lineWidth = 1.2 * k; ctx.stroke();
+        ctx.fillStyle = "#f3f4f6"; ctx.fillText(mt, bx + 9 * k, my + mh / 2 + 1);
+      }
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Charts
+     * ------------------------------------------------------------------ */
+    const trail = [];
+    function drawRadar(v, a) {
+      const { ctx: c, w, h } = radarS;
+      c.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.38;
+
+      // soft quadrant tint
+      const g = c.createRadialGradient(cx, cy, 0, cx, cy, r * 1.2);
+      g.addColorStop(0, "rgba(56,189,248,.07)"); g.addColorStop(1, "rgba(56,189,248,0)");
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+
+      c.strokeStyle = "#232a38"; c.lineWidth = 1;
+      for (const sc of [0.33, 0.66, 1]) { c.beginPath(); c.arc(cx, cy, r * sc, 0, Math.PI * 2); c.stroke(); }
+      c.beginPath();
+      c.moveTo(cx - r - 10, cy); c.lineTo(cx + r + 10, cy);
+      c.moveTo(cx, cy - r - 10); c.lineTo(cx, cy + r + 10);
+      c.stroke();
+
+      c.font = "600 10px system-ui, sans-serif"; c.fillStyle = "#566074";
+      c.textAlign = "center"; c.fillText("HIGH AROUSAL", cx, 12); c.fillText("LOW AROUSAL", cx, h - 4);
+      c.textAlign = "left"; c.fillText("UNPLEASANT", 4, cy - 6);
+      c.textAlign = "right"; c.fillText("PLEASANT", w - 4, cy - 6);
+
+      // emotion anchors
+      c.font = "13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      for (const e of EMOTIONS) {
+        if (e.key === "neutral") continue;
+        c.globalAlpha = 0.5 + 0.5 * smoothed[e.key];
+        c.fillText(e.emoji, cx + e.va[0] * r, cy - e.va[1] * r);
+      }
+      c.globalAlpha = 1;
+
+      trail.push({ v, a }); if (trail.length > 30) trail.shift();
+      for (let i = 0; i < trail.length; i++) {
+        c.fillStyle = `rgba(94,234,212,${((i + 1) / trail.length) * 0.4})`;
+        c.beginPath(); c.arc(cx + trail[i].v * r, cy - trail[i].a * r, 3, 0, Math.PI * 2); c.fill();
+      }
+      const col = EMO[currentLabel].color;
+      c.shadowColor = col; c.shadowBlur = 14; c.fillStyle = col;
+      c.beginPath(); c.arc(cx + v * r, cy - a * r, 6.5, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0; c.strokeStyle = "#07090d"; c.lineWidth = 2; c.stroke();
+      c.textBaseline = "alphabetic";
+    }
+
+    function drawGaze(gz, active) {
+      const { ctx: c, w, h } = gazeS;
+      c.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 6;
+      c.strokeStyle = "#2c3547"; c.lineWidth = 1;
+      c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(cx, cy, r / 2, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(cx - r, cy); c.lineTo(cx + r, cy); c.moveTo(cx, cy - r); c.lineTo(cx, cy + r); c.stroke();
+      if (!active) return;
+      // dot moves the way the eyes move on the (mirrored) screen: user's left = screen left
+      const sx = settings.mirror ? -gz.x : gz.x;
+      c.fillStyle = "#38bdf8"; c.shadowColor = "#38bdf8"; c.shadowBlur = 10;
+      c.beginPath(); c.arc(cx + sx * r * 0.85, cy - gz.y * r * 0.85, 5, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0;
+    }
+
+    function drawTimeline(now) {
+      const { ctx: c, w, h } = tlS;
+      c.clearRect(0, 0, w, h);
+      const padL = 30, padR = 8, padT = 8, padB = 26;
+      const pw = w - padL - padR, ph = h - padT - padB;
+      const X = (t) => padL + (1 - (now - t) / WINDOW_MS) * pw;
+      const Y = (v) => padT + (1 - (v + 1) / 2) * ph;
+
+      c.font = "10px ui-monospace, monospace"; c.textBaseline = "middle"; c.textAlign = "right";
+      c.lineWidth = 1;
+      for (const v of [1, 0, -1]) {
+        c.strokeStyle = v === 0 ? "#2c3547" : "#1a202b";
+        c.beginPath(); c.moveTo(padL, Y(v)); c.lineTo(w - padR, Y(v)); c.stroke();
+        c.fillStyle = "#566074"; c.fillText(v > 0 ? "+1" : v < 0 ? "−1" : "0", padL - 6, Y(v));
+      }
+      c.textAlign = "center"; c.textBaseline = "alphabetic";
+      for (let s = 0; s <= 60; s += 15) {
+        const x = padL + (1 - s / 60) * pw;
+        c.strokeStyle = "#151a24"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
+        c.fillStyle = "#566074"; c.fillText(s === 0 ? "now" : `−${s}s`, x, h - 3);
+      }
+
+      // dominant-emotion strip
+      const sy = padT + ph + 6;
+      for (let i = 0; i < tl.length; i++) {
+        const p = tl[i]; if (!p.c) continue;
+        const x0 = Math.max(padL, X(p.t)), x1 = X((tl[i + 1]?.t) ?? now);
+        if (x1 <= padL) continue;
+        c.fillStyle = EMO[p.c].color; c.globalAlpha = 0.9;
+        c.fillRect(x0, sy, Math.max(1, x1 - x0 + 0.5), 6);
+      }
+      c.globalAlpha = 1;
+
+      // series with gaps
+      const series = (key, color, dash, fill) => {
+        c.save();
+        c.beginPath(); c.rect(padL, 0, pw, h); c.clip();
+        c.strokeStyle = color; c.lineWidth = 2; c.lineJoin = "round"; c.setLineDash(dash);
+        let open = false, firstX = 0, lastX = 0;
+        c.beginPath();
+        for (const p of tl) {
+          if (p[key] == null) { open = false; continue; }
+          const x = X(p.t), y = Y(p[key]);
+          if (!open) { c.moveTo(x, y); open = true; firstX = x; } else c.lineTo(x, y);
+          lastX = x;
+        }
+        c.stroke();
+        if (fill && tl.length > 1) {
+          // gentle fill toward zero line for the primary series
+          c.lineTo(lastX, Y(0)); c.lineTo(firstX, Y(0)); c.closePath();
+          const grad = c.createLinearGradient(0, padT, 0, padT + ph);
+          grad.addColorStop(0, "rgba(94,234,212,.22)"); grad.addColorStop(0.5, "rgba(94,234,212,0)"); grad.addColorStop(1, "rgba(94,234,212,.12)");
+          c.fillStyle = grad; c.fill();
+        }
+        c.restore();
+      };
+      series("v", "#5eead4", [], true);
+      series("a", "#fbbf24", [5, 4], false);
+      for (const ev of microEvents) {
+        const x = X(ev.t); if (x < padL) continue;
+        c.fillStyle = EMO[ev.key].color;
+        c.beginPath(); c.moveTo(x - 4, padT); c.lineTo(x + 4, padT); c.lineTo(x, padT + 8); c.closePath(); c.fill();
+      }
+    }
+
+    /* ------------------------------------------------------------------ *
+     * UI ticker (20 Hz): DOM updates, charts, timeline samples, recording
+     * ------------------------------------------------------------------ */
+    const el = {
+      exprCard: $("exprCard"), emoji: $("emoEmoji"), name: $("emoName"), sub: $("emoSub"),
+      vaTag: $("vaTag"),
+      bpm: $("blinkBpm"), bsub: $("blinkSub"), btotal: $("blinkTotal"), bstate: $("blinkState"), bdur: $("blinkDur"),
+      asym: $("asymScore"), asymLabel: $("asymLabel"), asymBar: $("asymBar"),
+      yawBar: $("yawBar"), pitchBar: $("pitchBar"), rollBar: $("rollBar"),
+      yawNum: $("yawNum"), pitchNum: $("pitchNum"), rollNum: $("rollNum"),
+    };
+    function setCenterBar(bar, value, range) {
+      const p = clamp(value / range, -1, 1) * 50;
+      bar.style.left = (p >= 0 ? 50 : 50 + p) + "%";
+      bar.style.width = Math.abs(p) + "%";
+    }
+    const dirWord = (v, neg, pos, th = 4) => (Math.abs(v) < th ? "" : v > 0 ? pos : neg);
+
+    // Raw blendshape inspector (built lazily)
+    let rawRows = null;
+    const rawDetails = $("rawDetails");
+    function buildRaw(names) {
+      const grid = $("rawGrid");
+      rawRows = {};
+      for (const n of [...names].sort()) {
+        const row = document.createElement("div");
+        row.className = "raw-row";
+        row.innerHTML = `<span>${n}</span><div class="track"><i></i></div><span class="v">0.00</span>`;
+        grid.appendChild(row);
+        rawRows[n] = { fill: row.querySelector("i"), val: row.querySelector(".v") };
+      }
+    }
+
+    /* ---- Attention & alertness ----
+     * Focus (0-100): 30 s average of  facing-camera x gaze-on-screen x eyes-open, sampled at 10 Hz.
+     * A missing face counts as 0. PERCLOS = share of face-present samples with eyes >70% closed (60 s).
+     * Drowsiness label combines PERCLOS with the average blink duration (slow blinks = tired). */
+    const att = []; // {t, f, face, closed}
+    const attEl = { focus: $("focusNum"), bar: $("focusBar"), badge: $("alertBadge"), perclos: $("perclos"), away: $("awayPct") };
+    let attStats = { focus: null, perclos: null, label: "Measuring…" };
+    function pushAttention(now, d) {
+      let f = 0, closed = false;
+      if (d) {
+        const facing = clamp(1 - Math.max(Math.abs(d.yaw) - 15, 0) / 25) * clamp(1 - Math.max(Math.abs(d.pitch) - 15, 0) / 25);
+        const gazeOn = clamp(1 - Math.max(Math.hypot(d.gaze.x, d.gaze.y) - 0.35, 0) / 0.4);
+        closed = d.closure > 0.7;
+        f = closed ? 0 : facing * gazeOn;
+      }
+      att.push({ t: now, f, face: !!d, closed });
+      while (att.length && now - att[0].t > 60000) att.shift();
+
+      const span = att.length ? now - att[0].t : 0;
+      const w30 = att.filter((p) => now - p.t <= 30000);
+      const focus = span >= 3000 && w30.length ? (w30.reduce((x, p) => x + p.f, 0) / w30.length) * 100 : null;
+      const away = w30.length ? (w30.filter((p) => !p.face || p.f < 0.4).length / w30.length) * 100 : null;
+      const faceSamples = att.filter((p) => p.face);
+      const perclos = faceSamples.length >= 50 ? (faceSamples.filter((p) => p.closed).length / faceSamples.length) * 100 : null;
+
+      const avgDur = blink.durs.length >= 3 ? blink.durs.reduce((x, y) => x + y, 0) / blink.durs.length : 0;
+      let label = "Measuring…", cls = "badge";
+      if (perclos != null) {
+        if (perclos > 15 || avgDur > 400) { label = "Drowsy"; cls = "badge bad"; }
+        else if (perclos > 8 || avgDur > 300) { label = "Tired"; cls = "badge warn"; }
+        else { label = "Alert"; cls = "badge ok"; }
+      }
+      attStats = { focus, perclos, label };
+
+      attEl.focus.textContent = focus == null ? "--" : Math.round(focus);
+      attEl.bar.style.width = (focus ?? 0) + "%";
+      attEl.bar.style.setProperty("--c", focus == null ? "var(--dim)" : focus > 66 ? "var(--good)" : focus > 33 ? "var(--warn)" : "var(--bad)");
+      attEl.badge.textContent = label; attEl.badge.className = cls;
+      attEl.perclos.textContent = perclos == null ? "--" : perclos.toFixed(1);
+      attEl.away.textContent = away == null ? "--" : Math.round(away);
+    }
+
+    /* ---- Micro-expression list ---- */
+    const microList = $("microList");
+    function renderMicro() {
+      microDirty = false;
+      $("microCount").textContent = `${microTotal} detected`;
+      if (!microEvents.length) return;
+      const now = performance.now();
+      microList.innerHTML = microEvents.slice(0, 12).map((ev) => {
+        const e = EMO[ev.key];
+        const ago = Math.round((now - ev.t) / 1000);
+        return `<div class="micro-item" style="--c:${e.color}"><span>${e.emoji}</span><span>${e.label} <span class="m">${Math.round(ev.peak * 100)}% · ${Math.round(ev.dur)} ms</span></span><span class="m">${ago < 60 ? ago + "s" : Math.floor(ago / 60) + "m"} ago</span></div>`;
+      }).join("");
+    }
+
+    /* ---- Plain-English insights (refreshed ~1 Hz) ---- */
+    const insightsEl = $("insights");
+    const pctf = (v) => Math.round(v * 100);
+    function buildInsights(now, haveFace) {
+      const out = [];
+      const add = (icon, text, tone = "", wide = false) => out.push({ icon, text, tone, wide });
+      if (!haveFace) { add("👀", "No face in view — look at the camera and the readings will pick up again.", "warn", true); return out; }
+      const d = latest;
+
+      if (!calibrated) add("🎚️", "Not calibrated yet. A resting face can read as slightly sad or angry, so relax your face and press Calibrate (C) for more trustworthy numbers.", "warn", true);
+
+      // --- expression now + recent history ---
+      const e = EMO[d.label], p = pctf(d.scores[d.label]);
+      add(e.emoji, d.label === "neutral" ? "Your face looks relaxed and neutral right now." : `You look ${e.label.toLowerCase()} right now (${p}% intensity).`);
+      const w30 = tl.filter((q) => q.c && now - q.t <= 30000);
+      if (w30.length >= 100) {
+        const counts = {}; for (const q of w30) counts[q.c] = (counts[q.c] || 0) + 1;
+        const parts = Object.entries(counts).map(([k, n]) => [k, n / w30.length]).filter(([, s]) => s >= 0.1).sort((a, b) => b[1] - a[1])
+          .map(([k, s]) => `${pctf(s)}% ${EMO[k].label.toLowerCase()}`);
+        add("📊", `Over the last 30 seconds: ${parts.join(", ")}.`);
+      }
+
+      // --- overall mood (valence / arousal averaged over 15 s) ---
+      const w15 = tl.filter((q) => q.v != null && now - q.t <= 15000);
+      if (w15.length >= 50) {
+        const v = w15.reduce((x, q) => x + q.v, 0) / w15.length, a = w15.reduce((x, q) => x + q.a, 0) / w15.length;
+        const vw = v > 0.15 ? "pleasant" : v < -0.15 ? "unpleasant" : "emotionally flat";
+        const aw = a > 0.15 ? "energised or alert" : a < -0.15 ? "calm or low-energy" : "at an even energy level";
+        add("🧭", `Your overall mood signal reads ${vw} and ${aw}.`);
+      }
+
+      // --- attention ---
+      const f = attStats.focus;
+      if (f != null) {
+        if (f >= 70) add("🎯", `Focus is high (${Math.round(f)}/100): you're facing the screen and looking at it.`, "good");
+        else if (f >= 40) add("🎯", `Focus is moderate (${Math.round(f)}/100): your attention is drifting between the screen and elsewhere.`, "warn");
+        else add("🎯", `Focus is low (${Math.round(f)}/100): you've been looking away, or your eyes have been closed, for much of the last 30 seconds.`, "bad");
+      }
+
+      // --- alertness + blinking ---
+      const per = attStats.perclos != null ? attStats.perclos.toFixed(1) : null;
+      if (attStats.label === "Alert") add("☀️", `Your eyes look alert: normal blinking and little eye closure (${per}% of the time).`, "good");
+      else if (attStats.label === "Tired") add("🥱", `Signs of tiredness: your eyes are closing more than usual (${per}% of the time) or your blinks are slow.`, "warn");
+      else if (attStats.label === "Drowsy") add("😴", `Strong signs of drowsiness (eyes closed ${per}% of the time, or very slow blinks). A break might help.`, "bad");
+      const bpm = d.blink.bpm;
+      if (bpm != null) {
+        if (bpm < 8) add("👁️", `Blink rate is low (${bpm}/min). People blink less when concentrating hard or staring at a screen; at rest it's typically around 15–20 per minute.`, "warn");
+        else if (bpm > 25) add("👁️", `Blink rate is high (${bpm}/min). That can go with tiredness, dry eyes, stress or bright light.`, "warn");
+        else add("👁️", `Blink rate is ${bpm}/min, which is in the normal range.`, "good");
+      }
+
+      // --- face asymmetry ---
+      if (d.asym.pct > 45) add("😏", `One side of your face is moving more than the other (${d.asym.label.toLowerCase()}), the typical look of a smirk or a raised eyebrow.`);
+
+      // --- head pose ---
+      const pose = [];
+      if (Math.abs(d.yaw) > 20) pose.push(`turned about ${Math.round(Math.abs(d.yaw))}° to your ${d.yaw > 0 ? "left" : "right"}`);
+      if (Math.abs(d.pitch) > 20) pose.push(`tilted ${d.pitch > 0 ? "up" : "down"} about ${Math.round(Math.abs(d.pitch))}°`);
+      if (Math.abs(d.roll) > 15) pose.push(`leaning to your ${d.roll > 0 ? "left" : "right"}`);
+      if (pose.length) add("🧍", `Your head is ${pose.join(" and ")}${d.gate < 1 ? ", so expression readings are less reliable right now." : "."}`, d.gate < 1 ? "warn" : "");
+
+      // --- micro-expressions ---
+      const recent = microEvents.filter((m) => now - m.t <= 300000);
+      if (recent.length) {
+        const m = recent[0], ago = Math.round((now - m.t) / 1000);
+        add("⚡", `${recent.length} micro-expression${recent.length > 1 ? "s" : ""} in the last 5 minutes. The latest was a split-second flash of ${EMO[m.key].label.toLowerCase()} ${ago}s ago. These are quick flickers, not necessarily what you feel.`, "", true);
+      }
+      return out;
+    }
+    function renderInsights(now, haveFace) {
+      const items = buildInsights(now, haveFace);
+      insightsEl.innerHTML = items.map((i) => `<li class="${i.tone} ${i.wide ? "wide" : ""}"><span>${i.icon}</span><span>${i.text}</span></li>`).join("");
+    }
+
+    let tick = 0;
+    setInterval(() => {
+      const now = performance.now();
+      const haveFace = latest && now - lastFaceAt < 400;
+      if (paused) return;
+      tick++;
+      if (tick % 20 === 0 || microDirty) renderMicro();
+      updateTeachProgress(now, haveFace);
+      if (tick % 20 === 0) renderInsights(now, haveFace);
+
+      if (!haveFace) {
+        if (tick % 2 === 0) { // timeline gap sample
+          tl.push({ t: now, v: null, a: null, c: null });
+          while (tl.length && now - tl[0].t > WINDOW_MS + 1000) tl.shift();
+          pushAttention(now, null);
+        }
+        el.exprCard.style.setProperty("--emo", "#566074");
+        el.name.textContent = "No face";
+        el.sub.textContent = "Waiting for face…";
+        drawRadar(smoothV, smoothA);
+        drawTimeline(now);
+        drawGaze({ x: 0, y: 0 }, false);
+        return;
+      }
+      const d = latest;
+      const e = EMO[d.label];
+
+      // expression card
+      el.exprCard.style.setProperty("--emo", e.color);
+      el.emoji.textContent = e.emoji;
+      el.name.textContent = calib.left > 0 ? "Calibrating…" : e.label;
+      el.sub.textContent = d.gate < 0.3 ? "Turn toward the camera"
+        : d.gate < 0.99 ? `${Math.round(d.scores[d.label] * 100)}% · off-axis, reduced confidence`
+        : `${Math.round(d.scores[d.label] * 100)}% intensity`;
+      $("poseBadge").textContent = d.poseMatrix ? "3D pose" : "approx.";
+      for (const em of EMOTIONS) {
+        const pct = Math.round(d.scores[em.key] * 100);
+        const r = barRefs[em.key];
+        r.fill.style.width = pct + "%";
+        r.val.textContent = pct + "%";
+        r.row.classList.toggle("active", em.key === d.label);
+      }
+      el.vaTag.textContent = `V ${fmtSigned(d.v)} · A ${fmtSigned(d.a)}`;
+      drawRadar(d.v, d.a);
+
+      // biometrics
+      el.bpm.textContent = d.blink.bpm ?? "--";
+      el.bsub.textContent = d.blink.bpm == null ? `measuring… ${Math.max(0, 10 - Math.floor(blink.trackedSec))}s` : "last 60 s window";
+      el.btotal.textContent = d.blinkTotal;
+      el.bstate.textContent = d.blink.longClosed ? "Eyes closed (long)" : d.blink.closed ? "Eyes closed" : "Eyes open";
+      el.bdur.textContent = d.blink.avgDur ?? "--";
+      el.asym.textContent = d.asym.pct;
+      el.asymLabel.textContent = d.asym.label;
+      el.asymBar.style.width = d.asym.pct + "%";
+      el.asymBar.style.setProperty("--c", d.asym.color);
+
+      // pose & gaze
+      setCenterBar(el.yawBar, d.yaw, 45); setCenterBar(el.pitchBar, d.pitch, 30); setCenterBar(el.rollBar, d.roll, 30);
+      el.yawNum.textContent = `${Math.round(d.yaw)}° ${dirWord(d.yaw, "R", "L")}`;
+      el.pitchNum.textContent = `${Math.round(d.pitch)}° ${dirWord(d.pitch, "Dn", "Up")}`;
+      el.rollNum.textContent = `${Math.round(d.roll)}° ${dirWord(d.roll, "R", "L")}`;
+      drawGaze(d.gaze, true);
+
+      // raw blendshapes (only when open)
+      if (rawDetails.open) {
+        if (!rawRows) buildRaw(Object.keys(d.raw));
+        for (const n in d.raw) {
+          const r = rawRows[n]; if (!r) continue;
+          r.fill.style.width = clamp(d.raw[n]) * 100 + "%";
+          r.val.textContent = d.raw[n].toFixed(2);
+        }
+      }
+
+      // 10 Hz: timeline + recording
+      if (tick % 2 === 0) {
+        tl.push({ t: now, v: d.v, a: d.a, c: d.label });
+        while (tl.length && now - tl[0].t > WINDOW_MS + 1000) tl.shift();
+        pushAttention(now, d);
+        if (rec.on && rec.rows.length < MAX_ROWS) {
+          rec.rows.push([
+            Math.round(now - rec.start), d.label,
+            ...EMOTIONS.map((x) => d.scores[x.key].toFixed(3)),
+            d.v.toFixed(3), d.a.toFixed(3),
+            d.blink.bpm ?? "", d.blinkTotal, d.asym.pct,
+            d.yaw.toFixed(1), d.pitch.toFixed(1), d.roll.toFixed(1),
+            d.gaze.x.toFixed(2), d.gaze.y.toFixed(2),
+            attStats.focus == null ? "" : attStats.focus.toFixed(0),
+            attStats.perclos == null ? "" : attStats.perclos.toFixed(1),
+            microPending,
+          ]);
+          microPending = "";
+          const sec = Math.floor((now - rec.start) / 1000);
+          $("recTime").textContent = `REC ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+        }
+      }
+      drawTimeline(now);
+    }, 50);
+
+    /* ------------------------------------------------------------------ *
+     * Actions: pause, snapshot, record, export
+     * ------------------------------------------------------------------ */
+    const pauseBtn = $("pauseBtn"), snapBtn = $("snapBtn"), recBtn = $("recBtn"), exportBtn = $("exportBtn");
+
+    function togglePause() {
+      paused = !paused;
+      pauseBtn.firstChild.textContent = paused ? "Resume" : "Pause";
+      if (paused) setStatus("paused", "Paused"); else setStatus("tracking", "Tracking");
+    }
+    function download(blob, name) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    function snapshot() { canvas.toBlob((b) => b && download(b, `snapshot-${stamp()}.png`), "image/png"); }
+
+    function toggleRecord() {
+      rec.on = !rec.on;
+      recBtn.classList.toggle("on", rec.on);
+      recBtn.firstChild.textContent = rec.on ? "■ Stop" : "● Record";
+      $("recDot").classList.toggle("on", rec.on);
+      if (rec.on) { rec.rows = []; rec.start = performance.now(); exportBtn.disabled = true; }
+      else exportBtn.disabled = rec.rows.length === 0;
+    }
+    function exportCsv() {
+      const head = ["t_ms", "label", ...EMOTIONS.map((x) => x.key), "valence", "arousal", "blink_bpm", "blinks_total", "asymmetry_pct", "yaw_deg", "pitch_deg", "roll_deg", "gaze_x", "gaze_y", "focus", "perclos_pct", "micro_event"];
+      const csv = [head, ...rec.rows].map((r) => r.join(",")).join("\n");
+      download(new Blob([csv], { type: "text/csv" }), `session-${stamp()}.csv`);
+    }
+    pauseBtn.addEventListener("click", togglePause);
+    snapBtn.addEventListener("click", snapshot);
+    recBtn.addEventListener("click", toggleRecord);
+    exportBtn.addEventListener("click", exportCsv);
+
+    addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (lab.active) return; // Gaze Lab owns the keyboard while open
+      if (calBtn.disabled && pauseBtn.disabled) return; // not ready
+      switch (e.key.toLowerCase()) {
+        case "c": startCalibration(); break;
+        case "p": togglePause(); break;
+        case "s": snapshot(); break;
+        case "r": toggleRecord(); break;
+        case "m": toggleSetting("tess"); break;
+        case "h": toggleSetting("hud"); break;
+      }
+    });
+
+    /* ------------------------------------------------------------------ *
+     * Camera
+     * ------------------------------------------------------------------ */
+    const camSelect = $("camSelect");
+    let stream = null;
+
+    async function populateCameras() {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      const current = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+      camSelect.innerHTML = "";
+      devs.forEach((d, i) => {
+        const o = document.createElement("option");
+        o.value = d.deviceId; o.textContent = d.label || `Camera ${i + 1}`;
+        if (d.deviceId === current) o.selected = true;
+        camSelect.appendChild(o);
+      });
+      camSelect.disabled = devs.length < 2;
+    }
+    async function startCamera(deviceId) {
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 },
+          ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "user" }),
+        },
+        audio: false,
+      });
+      video.srcObject = stream;
+      await video.play();
+      await populateCameras();
+    }
+    camSelect.addEventListener("change", async () => {
+      try { await startCamera(camSelect.value); } catch (err) { showError(err); }
+    });
+    addEventListener("pagehide", () => stream?.getTracks().forEach((t) => t.stop()));
+
+    function showError(err) {
+      console.error(err);
+      setStatus("error", "Error");
+      const hint = err?.name === "NotAllowedError"
+        ? "Camera permission was denied. Allow camera access for this site and reload."
+        : err?.name === "NotFoundError" ? "No camera was found."
+        : `Check that <code>vision_bundle.mjs</code>, <code>wasm/</code> and <code>face_landmarker.task</code> sit next to this file and that you are on <code>http://localhost</code>.`;
+      setStageMsg(`<b>${(err?.message || String(err)).replace(/</g, "&lt;")}</b><br><br>${hint}`, "error");
+    }
+
+    /* ====================================================================== *
+     * GAZE LAB
+     *  1. Calibration: 13 dots. For every webcam frame we extract eye features (iris position
+     *     inside the eye, head yaw/pitch, MediaPipe's eye-look blendshapes) and fit a ridge
+     *     regression  features -> screen position.   2. Validation on 4 unseen dots -> accuracy.
+     *  3. Each image is shown for N seconds while predicted gaze points are recorded.
+     *  4. Results: heatmap, time window, fixations (I-DT), area-of-interest statistics, exports.
+     * ====================================================================== */
+    const LAB_SETTLE = 700, LAB_POINT = 900, LAB_FIX = 1000;
+    const CAL_POINTS = [[.1,.1],[.5,.1],[.9,.1],[.9,.5],[.5,.5],[.1,.5],[.1,.9],[.5,.9],[.9,.9],[.3,.3],[.7,.3],[.7,.7],[.3,.7]];
+    const VAL_POINTS = [[.2,.2],[.8,.2],[.8,.8],[.2,.8]];
+    const FEAT_FLOOR = [0.01, 0.01, 0.5, 0.5, 0.02, 0.02];
+    const ABORT = Symbol("abort");
+    const lab = { meter: null, active: false, running: false, abort: false, fs: false, stimuli: [], ran: [], model: null, sink: null, rec: null, smooth: null, size: null, sel: 0 };
+    const view = { from: 0, to: 5, opacity: 70, spread: 6, heat: true, fix: true, aoi: true, drag: null, follow: false, replay: true, t: 0 };
+    let stimId = 0;
+    const EMO6 = ["happy", "sad", "angry", "surprised", "disgusted", "fearful"];
+    const mmss = (ms) => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+    const once = (el, ev, ms = 5000) => new Promise((res) => {
+      const tm = setTimeout(() => { el.removeEventListener(ev, h); res(false); }, ms);
+      const h = () => { clearTimeout(tm); res(true); };
+      el.addEventListener(ev, h, { once: true });
+    });
+
+    const glHead = $("glHead"), glRoot = $("gl"), glStage = $("glStage"), glImg = $("glImg"), glDot = $("glDot"), glHint = $("glHint");
+    const screens = { setup: $("glSetup"), stage: glStage, results: $("glResults") };
+    const showScreen = (n) => { for (const k in screens) screens[k].classList.toggle("on", k === n); };
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const chk = () => { if (lab.abort) throw ABORT; };
+    const wait = async (ms) => { await sleep(ms); chk(); };
+    async function collect(ms) { lab.sink = []; await wait(ms); const out = lab.sink; lab.sink = null; return out; }
+    const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+    const setHint = (t) => { glHint.textContent = t; };
+    const setProg = (p) => { glStage.querySelector("#glProg i").style.width = Math.round(p * 100) + "%"; };
+
+    /* ---------- per-frame feature extraction + recording ---------- */
+    const pvCanvas = $("glPreview"), pvCtx = pvCanvas.getContext("2d");
+    function featureOf(lm, d) {
+      if (!lm || !d || lm.length < 478) return null;
+      if (d.closure > 0.35) return null; // blinking / eyes closed
+      const aspect = video.videoHeight / video.videoWidth;
+      const eye = (a, b, top, bot, iris) => {
+        const w = (b.x - a.x) || 1e-6;
+        return [(iris.x - a.x) / w, ((iris.y - (top.y + bot.y) / 2) * aspect) / Math.abs(w)];
+      };
+      const r = eye(lm[33], lm[133], lm[159], lm[145], lm[468]);   // viewer's right eye (image left)
+      const l = eye(lm[362], lm[263], lm[386], lm[374], lm[473]);  // viewer's left eye (image right)
+      return { f: [(r[0] + l[0]) / 2, (r[1] + l[1]) / 2, d.yawRaw, d.pitchRaw, d.gaze.x, d.gaze.y], fw: Math.abs(lm[454].x - lm[234].x) };
+    }
+    /* ---------- live head-steadiness meter (calibration + re-checks) ---------- */
+    const HEAD_LIM = { yaw: 9, pitch: 8, fw: 0.12 }; // score 1 = about where the study starts discarding frames (12° / 10° / 15%)
+    const headScore = (ref, ft) => Math.max(Math.abs(ft.f[2] - ref.yaw) / HEAD_LIM.yaw, Math.abs(ft.f[3] - ref.pitch) / HEAD_LIM.pitch, Math.abs(ft.fw / ref.fw - 1) / HEAD_LIM.fw);
+    const newMeter = (ref = null) => ({ ref, buf: [], score: null, hist: [] });
+    function meterUpdate(ft) {
+      const m = lab.meter; if (!ft) return;
+      if (!m.ref) {
+        m.buf.push(ft);
+        if (m.buf.length >= 10) { const mean = (f) => m.buf.reduce((x, b) => x + f(b), 0) / m.buf.length; m.ref = { yaw: mean((b) => b.f[2]), pitch: mean((b) => b.f[3]), fw: mean((b) => b.fw) }; }
+        return;
+      }
+      const sc = headScore(m.ref, ft);
+      m.score = m.score == null ? sc : m.score * 0.7 + sc * 0.3;
+      m.hist.push(sc);
+      const bar = glHead.querySelector("i");
+      bar.style.width = Math.round(clamp(m.score / 1.2) * 100) + "%";
+      bar.style.background = m.score < 0.5 ? "var(--good)" : m.score < 1 ? "var(--warn)" : "var(--bad)";
+      $("glHeadTxt").textContent = m.score < 0.5 ? "Head steady ✓" : m.score < 1 ? "Drifting: hold still" : "Too much movement: go back to your starting position";
+    }
+    function labFrame(lm, d, now) {
+      if (screens.stage.classList.contains("on") && !glStage.classList.contains("noprev") && canvas.width > 0) {
+        pvCtx.drawImage(canvas, 0, 0, pvCanvas.width, pvCanvas.height);
+        pvCanvas.dataset.ok = lm ? "1" : "0";
+      }
+      if (!lab.sink && !lab.rec && !lab.meter) return;
+      const ft = featureOf(lm, d);
+      if (lab.meter) meterUpdate(ft);
+      if (!lab.sink && !lab.rec) return;
+      if (lab.sink) { if (ft) lab.sink.push(ft); return; }
+      const rec = lab.rec; rec.total++;
+      const t = rec.video ? rec.video.currentTime * 1000 : now - rec.t0;
+      // reaction sample (~10 Hz), independent of whether gaze could be estimated
+      if (rec.lastE < 0 || t - rec.lastE >= 100) {
+        rec.lastE = t;
+        if (!d) rec.on = false;
+        rec.e.push(d ? { t, face: true, c: d.label, v: d.v, a: d.a, s: EMO6.map((k) => +d.scores[k].toFixed(2)), on: rec.on } : { t, face: false, on: false });
+      }
+      if (microTotal !== rec.microSeen) { rec.microSeen = microTotal; const mv = microEvents[0]; if (mv) rec.micro.push({ t, key: mv.key, peak: mv.peak }); }
+      if (!ft || !lab.model) return;
+      const ref = lab.model.ref;
+      // discard frames where the head has moved away from where it was during calibration
+      if (Math.abs(d.yaw - ref.yaw) > 12 || Math.abs(d.pitch - ref.pitch) > 10 || Math.abs(ft.fw / ref.fw - 1) > 0.15) { rec.head++; return; }
+      const [nx, ny] = lab.model.predict(ft.f);
+      const px = nx * innerWidth, py = ny * innerHeight;
+      lab.smooth = lab.smooth ? { x: lab.smooth.x + (px - lab.smooth.x) * 0.5, y: lab.smooth.y + (py - lab.smooth.y) * 0.5 } : { x: px, y: py };
+      rec.s.push({ t, x: lab.smooth.x, y: lab.smooth.y });
+      const rr = rec.rect;
+      rec.on = lab.smooth.x >= rr.x && lab.smooth.x <= rr.x + rr.w && lab.smooth.y >= rr.y && lab.smooth.y <= rr.y + rr.h;
+    }
+
+    /* ---------- regression model ---------- */
+    const expand = (z) => { const [a, b, c, d, e, f] = z; return [1, a, b, c, d, a*a, b*b, c*c, d*d, a*b, a*c, a*d, b*c, b*d, c*d, e, f]; };
+    function solve(A, B) { // Gauss-Jordan with partial pivoting; A is p x p, B is p x 2
+      const p = A.length, M = A.map((row, i) => [...row, ...B[i]]);
+      for (let c = 0; c < p; c++) {
+        let piv = c;
+        for (let r = c + 1; r < p; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+        [M[c], M[piv]] = [M[piv], M[c]];
+        const dv = M[c][c] || 1e-9;
+        for (let j = c; j < p + 2; j++) M[c][j] /= dv;
+        for (let r = 0; r < p; r++) {
+          if (r === c) continue;
+          const f = M[r][c]; if (!f) continue;
+          for (let j = c; j < p + 2; j++) M[r][j] -= f * M[c][j];
+        }
+      }
+      return M.map((row) => [row[p], row[p + 1]]);
+    }
+    function fitModel(samples) {
+      const n = samples.length, k = 6;
+      const mean = Array(k).fill(0), std = Array(k).fill(0);
+      for (const s of samples) for (let j = 0; j < k; j++) mean[j] += s.f[j] / n;
+      for (const s of samples) for (let j = 0; j < k; j++) std[j] += (s.f[j] - mean[j]) ** 2 / n;
+      for (let j = 0; j < k; j++) std[j] = Math.max(Math.sqrt(std[j]), FEAT_FLOOR[j]);
+      const z = (f) => f.map((v, j) => (v - mean[j]) / std[j]);
+      const X = samples.map((s) => expand(z(s.f)));
+      const p = X[0].length;
+      const A = Array.from({ length: p }, () => Array(p).fill(0)), B = Array.from({ length: p }, () => [0, 0]);
+      samples.forEach((s, i) => {
+        const x = X[i];
+        for (let a = 0; a < p; a++) { for (let b = 0; b < p; b++) A[a][b] += x[a] * x[b]; B[a][0] += x[a] * s.tx; B[a][1] += x[a] * s.ty; }
+      });
+      for (let a = 1; a < p; a++) A[a][a] += 0.01 * n; // ridge (intercept unpenalised)
+      const W = solve(A, B);
+      return {
+        predict(f) {
+          const x = expand(z(f)); let px = 0, py = 0;
+          for (let a = 0; a < p; a++) { px += x[a] * W[a][0]; py += x[a] * W[a][1]; }
+          return [clamp(px, -0.3, 1.3), clamp(py, -0.3, 1.3)];
+        },
+      };
+    }
+
+    /* ---------- calibration + validation ---------- */
+    function placeDot(px, py) {
+      glDot.style.left = px * 100 + "%"; glDot.style.top = py * 100 + "%";
+      glDot.dataset.active = "1";
+      glDot.classList.remove("pulse"); void glDot.offsetWidth; glDot.classList.add("pulse");
+    }
+    async function captureAt(px, py) {
+      let frames = [];
+      for (let attempt = 0; attempt < 3 && frames.length < 8; attempt++) {
+        placeDot(px, py);
+        await wait(LAB_SETTLE);
+        frames = await collect(LAB_POINT);
+        if (frames.length < 8) setHint("Keep your face in view and your eyes open…");
+      }
+      if (frames.length < 8) throw new Error("Couldn't see your face clearly during calibration. Check lighting and camera position, then try again.");
+      return frames;
+    }
+    async function calibrate() {
+      glStage.dataset.mode = "cal"; glStage.classList.remove("noprev"); lab.model = null;
+      lab.meter = newMeter();
+      setHint("Look at each dot as it appears. Keep your head still.");
+      const pts = [], total = CAL_POINTS.length + VAL_POINTS.length;
+      for (let i = 0; i < CAL_POINTS.length; i++) {
+        const [tx, ty] = CAL_POINTS[i];
+        pts.push({ tx, ty, frames: await captureAt(tx, ty) });
+        setProg((i + 1) / total);
+      }
+      // robust trimming of each point's frames, then fit
+      const all = pts.flatMap((p) => p.frames);
+      const gstd = FEAT_FLOOR.map((fl, j) => {
+        const m = all.reduce((x, fr) => x + fr.f[j], 0) / all.length;
+        return Math.max(Math.sqrt(all.reduce((x, fr) => x + (fr.f[j] - m) ** 2, 0) / all.length), fl);
+      });
+      const samples = [];
+      for (const p of pts) {
+        const med = p.frames[0].f.map((_, j) => median(p.frames.map((fr) => fr.f[j])));
+        const dist = p.frames.map((fr) => Math.hypot(...fr.f.map((v, j) => (v - med[j]) / gstd[j])));
+        const md = median(dist) || 1e-6;
+        p.frames.forEach((fr, i) => { if (dist[i] <= 2.5 * md + 1e-9) samples.push({ f: fr.f, tx: p.tx, ty: p.ty }); });
+      }
+      const model = fitModel(samples);
+      model.ref = { yaw: all.reduce((x, fr) => x + fr.f[2], 0) / all.length, pitch: all.reduce((x, fr) => x + fr.f[3], 0) / all.length, fw: all.reduce((x, fr) => x + fr.fw, 0) / all.length };
+
+      // validation on unseen dots
+      setHint("Last step: look at the dots again.");
+      setScore(model, await validate(model, (i) => setProg((CAL_POINTS.length + i + 1) / total)));
+      const hs = lab.meter.hist.slice().sort((a, b) => a - b);
+      model.steady = hs.length ? hs[Math.floor(hs.length * 0.9)] : 0; // 90th-percentile head movement during calibration
+      lab.meter = null;
+      lab.model = model; lab.size = [innerWidth, innerHeight];
+      glDot.dataset.active = "0";
+    }
+    async function validate(model, onStep) {
+      let errSum = 0;
+      for (let i = 0; i < VAL_POINTS.length; i++) {
+        const [tx, ty] = VAL_POINTS[i];
+        const frames = await captureAt(tx, ty);
+        const pred = frames.map((fr) => model.predict(fr.f));
+        const mx = median(pred.map((q) => q[0])), my = median(pred.map((q) => q[1]));
+        errSum += Math.hypot((mx - tx) * innerWidth, (my - ty) * innerHeight);
+        onStep?.(i);
+      }
+      return errSum / VAL_POINTS.length;
+    }
+    function setScore(model, err) {
+      model.err = err; model.errRel = err / innerWidth;
+      model.quality = model.errRel < 0.05 ? "good" : model.errRel < 0.09 ? "fair" : "poor";
+    }
+    /** Quick accuracy check between items. Returns { err, recal }. Recalibrates if accuracy has clearly drifted. */
+    async function recheck() {
+      const model = lab.model, base = model.errRel;
+      glStage.dataset.mode = "cal"; glStage.classList.remove("noprev"); glDot.dataset.active = "0"; setProg(0);
+      lab.meter = newMeter(model.ref);
+      setHint("Quick accuracy check. Look at each dot and keep your head where it was.");
+      const t0 = performance.now();
+      while ((lab.meter.score == null || lab.meter.score > 0.85) && performance.now() - t0 < 8000) {
+        if (lab.meter.score != null) setHint("Move back to your starting position…");
+        await wait(150);
+      }
+      setHint("Quick accuracy check. Look at each dot.");
+      const err = await validate(model, (i) => setProg((i + 1) / VAL_POINTS.length));
+      lab.meter = null; glDot.dataset.active = "0";
+      const rel = err / innerWidth;
+      if (rel > Math.max(0.06, base * 1.5)) {
+        setHint("Accuracy has drifted. Recalibrating…");
+        await wait(900);
+        await calibrate();
+        return { err: lab.model.err, recal: true, before: err };
+      }
+      setScore(model, err);
+      return { err, recal: false };
+    }
+
+    /* ---------- study flow ---------- */
+    async function exitFs() { lab.fs = false; if (document.fullscreenElement) { try { await document.exitFullscreen(); } catch {} } }
+    async function cross(ms) { glStage.dataset.mode = "cross"; glStage.classList.add("noprev"); glDot.dataset.active = "0"; await wait(ms); }
+    async function present(st, dur) {
+      const W = innerWidth, H = innerHeight, sc = Math.min(W / st.w, H / st.h);
+      const rect = { w: st.w * sc, h: st.h * sc }; rect.x = (W - rect.w) / 2; rect.y = (H - rect.h) / 2;
+      const isVid = st.kind === "video";
+      const box = { left: rect.x + "px", top: rect.y + "px", width: rect.w + "px", height: rect.h + "px" };
+      Object.assign(glImg.style, box); Object.assign(glVid.style, box);
+      if (isVid) {
+        glVid.muted = false; glVid.src = st.url; glVid.currentTime = 0;
+        await once(glVid, "canplay", 8000); chk();
+      } else glImg.src = st.url;
+      glStage.dataset.mode = isVid ? "vid" : "img"; glStage.classList.add("noprev"); glDot.dataset.active = "0";
+      lab.smooth = null;
+      lab.rec = { t0: performance.now(), s: [], e: [], micro: [], total: 0, head: 0, lastE: -1, on: false, rect, video: isVid ? glVid : null, microSeen: microTotal };
+      if (isVid) {
+        try { await glVid.play(); } catch { glVid.muted = true; await glVid.play(); } // autoplay-with-sound blocked: fall back to muted
+        while (!glVid.ended) {
+          await sleep(100); chk();
+          if (glVid.error) throw new Error("This video couldn't be played (unsupported format?). MP4 (H.264) and WebM usually work.");
+        }
+      } else await wait(dur);
+      const rec = lab.rec; lab.rec = null;
+      glVid.pause();
+      const s = rec.s;
+      st.samples = s.map((p, i) => ({ t: p.t, x: (p.x - rect.x) / rect.w, y: (p.y - rect.y) / rect.h, dt: i < s.length - 1 ? Math.min(100, s[i + 1].t - p.t) : 33 }));
+      st.emo = rec.e; st.micro = rec.micro; st._rx = null; st._thumbsDone = false; st._heat = null;
+      st.meta = { rect, dur: isVid ? Math.max(st.durMs, s.length ? s[s.length - 1].t : 0) : dur, total: rec.total, valid: s.length, head: rec.head, quality: lab.model.quality, err: lab.model.err, spread: clamp(((lab.model.err * 0.8 + 10) / rect.w) * 100, 3, 14) };
+    }
+    async function runStudy() {
+      if (lab.running || !lab.stimuli.length) return;
+      lab.running = true; lab.abort = false; $("glErr").textContent = "";
+      const dur = clamp(+$("glDur").value || 5, 1, 60) * 1000;
+      const order = [...lab.stimuli];
+      if ($("glRandom").checked) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      try {
+        try { await glRoot.requestFullscreen?.(); lab.fs = !!document.fullscreenElement; } catch { lab.fs = false; }
+        glStage.dataset.mode = "msg"; glStage.classList.remove("noprev"); setHint("Get comfortable and look at the screen…"); setProg(0);
+        showScreen("stage");
+        await wait(600); // let the fullscreen resize settle before measuring the viewport
+        const moved = lab.size && (Math.abs(lab.size[0] - innerWidth) > 8 || Math.abs(lab.size[1] - innerHeight) > 8);
+        if (!lab.model || $("glRecal").checked || moved) await calibrate();
+        $("glRecal").checked = false;
+        let idx = 0;
+        for (const st of order) {
+          st.samples = []; st.meta = null; st.emo = []; st.micro = [];
+          let check = null;
+          if (idx++ > 0 && $("glRecheck").checked) check = await recheck();
+          if ($("glCrossChk").checked) await cross(LAB_FIX);
+          await present(st, dur);
+          if (st.meta) st.meta.check = check;
+        }
+        lab.ran = order; lab.sel = 0;
+        await exitFs();
+        showResults();
+      } catch (e) {
+        lab.sink = null; lab.rec = null; lab.meter = null; glDot.dataset.active = "0"; glVid.pause();
+        await exitFs();
+        showScreen("setup"); updateSetup();
+        if (e !== ABORT) { console.error(e); $("glErr").textContent = e.message || String(e); }
+      } finally { lab.running = false; }
+    }
+    document.addEventListener("fullscreenchange", () => { if (lab.running && lab.fs && !document.fullscreenElement) lab.abort = true; });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && lab.running) lab.abort = true; });
+
+    /* ---------- setup screen ---------- */
+    function updateSetup() {
+      $("glCount").textContent = `${lab.stimuli.length} item${lab.stimuli.length === 1 ? "" : "s"}`;
+      $("glThumbs").innerHTML = lab.stimuli.map((s) => `<div class="gl-thumb">${s.kind === "video" ? `<video src="${s.url}#t=0.1" muted preload="metadata"></video>` : `<img src="${s.url}" alt="">`}<span>${s.kind === "video" ? "▶ " + mmss(s.durMs) + " · " : ""}${esc(s.name)}</span><button data-rm="${s.id}" title="Remove">✕</button></div>`).join("");
+      $("glEmoTip").textContent = calibrated ? "" : "Tip: for emotion reactions, close this and press Calibrate neutral on the main screen first (and teach your expressions if you can). It makes the readings much more reliable.";
+      $("glStart").disabled = !lab.stimuli.length;
+      $("glLast").hidden = !lab.ran.length;
+      const m = lab.model, badge = $("glCalBadge");
+      if (m) {
+        badge.textContent = `${m.quality} · ±${Math.round(m.err)} px`;
+        badge.className = "badge " + (m.quality === "good" ? "ok" : m.quality === "fair" ? "warn" : "bad");
+        const steadyNote = m.steady > 1 ? " Your head moved a lot during calibration, which is the most common cause of poor accuracy: try resting your chin on your hand and keep still." : "";
+        $("glCalStatus").textContent = (m.quality === "poor"
+          ? "Calibrated, but accuracy was poor. Improve the lighting, sit closer and steadier, then tick Recalibrate."
+          : "Calibrated. It's reused for further runs as long as you stay in the same position; tick Recalibrate if you move or the room light changes.") + steadyNote;
+      } else {
+        badge.textContent = "Not calibrated"; badge.className = "badge warn";
+        $("glCalStatus").textContent = "A short calibration (about 25 seconds, 13 dots plus 4 check dots) runs automatically before the first image.";
+      }
+    }
+    async function addFiles(files) {
+      $("glErr").textContent = "";
+      for (const f of files) {
+        const isVid = f.type.startsWith("video/"), isImg = f.type.startsWith("image/");
+        if (!isVid && !isImg) continue;
+        const url = URL.createObjectURL(f);
+        try {
+          const base = { id: ++stimId, name: f.name, url, samples: [], emo: [], micro: [], aois: [], meta: null };
+          if (isVid) {
+            const v = document.createElement("video"); v.preload = "metadata"; v.muted = true; v.src = url;
+            const ok = await once(v, "loadedmetadata", 8000);
+            // WebM from screen recorders / MediaRecorder often has no duration header (Infinity): seeking far forces the browser to scan it
+            if (ok && v.videoWidth && !isFinite(v.duration)) {
+              v.currentTime = 1e101;
+              await once(v, "durationchange", 4000);
+              if (!isFinite(v.duration)) await once(v, "timeupdate", 4000);
+            }
+            if (!ok || !v.videoWidth || !isFinite(v.duration)) throw new Error(`${f.name}: this browser can't read that video (try MP4 H.264 or WebM).`);
+            lab.stimuli.push({ ...base, kind: "video", w: v.videoWidth, h: v.videoHeight, durMs: v.duration * 1000 });
+          } else {
+            const img = new Image(); img.src = url; await img.decode();
+            lab.stimuli.push({ ...base, kind: "image", img, w: img.naturalWidth, h: img.naturalHeight });
+          }
+        } catch (err) { URL.revokeObjectURL(url); $("glErr").textContent = err.message || `Couldn't load ${f.name}.`; }
+      }
+      updateSetup();
+    }
+    $("glFiles").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
+    const drop = $("glDrop");
+    ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", (e) => addFiles([...e.dataTransfer.files]));
+    $("glThumbs").addEventListener("click", (e) => {
+      const id = +e.target.dataset?.rm; if (!id) return;
+      const i = lab.stimuli.findIndex((s) => s.id === id);
+      if (i >= 0) { URL.revokeObjectURL(lab.stimuli[i].url); lab.stimuli.splice(i, 1); updateSetup(); }
+    });
+    $("labOpen").addEventListener("click", () => { glRoot.classList.add("open"); lab.active = true; showScreen("setup"); updateSetup(); });
+    function closeLab() { if (lab.running) lab.abort = true; glRoot.classList.remove("open"); lab.active = false; exitFs(); }
+    $("glClose").addEventListener("click", closeLab);
+    $("glClose2").addEventListener("click", closeLab);
+    $("glStart").addEventListener("click", runStudy);
+    $("glBack").addEventListener("click", () => { showScreen("setup"); updateSetup(); });
+    $("glLast").addEventListener("click", showResults);
+
+    /* ---------- results: heatmap, fixations, AOIs ---------- */
+    const cur = () => lab.ran[lab.sel];
+    const winSamples = (st) => st.samples.filter((p) => p.t >= view.from * 1000 && p.t <= view.to * 1000);
+    const HEAT_LUT = (() => {
+      const stops = [[0, [0, 0, 255]], [0.25, [0, 255, 255]], [0.5, [0, 255, 0]], [0.75, [255, 255, 0]], [1, [255, 0, 0]]];
+      const lut = [];
+      for (let i = 0; i < 256; i++) {
+        const v = i / 255; let k = 1; while (k < stops.length - 1 && v > stops[k][0]) k++;
+        const [v0, c0] = stops[k - 1], [v1, c1] = stops[k], t = (v - v0) / (v1 - v0);
+        lut.push(c0.map((c, j) => Math.round(c + (c1[j] - c) * t)));
+      }
+      return lut;
+    })();
+
+    function heatCanvas(st) {
+      const key = [st.id, view.from, view.to, view.spread, view.opacity].join("|");
+      if (st._heat?.key === key) return st._heat.canvas;
+      const gw = 256, gh = Math.max(16, Math.round(gw * st.h / st.w));
+      const grid = new Float32Array(gw * gh);
+      const sigma = Math.max(2, (view.spread / 100) * gw), r = Math.ceil(sigma * 3), ks = 2 * r + 1;
+      const kern = new Float32Array(ks * ks);
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) kern[(dy + r) * ks + dx + r] = Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
+      for (const p of winSamples(st)) {
+        if (p.x < -0.02 || p.x > 1.02 || p.y < -0.02 || p.y > 1.02) continue;
+        const cx = Math.round(p.x * (gw - 1)), cy = Math.round(p.y * (gh - 1));
+        for (let dy = -r; dy <= r; dy++) {
+          const y = cy + dy; if (y < 0 || y >= gh) continue;
+          for (let dx = -r; dx <= r; dx++) { const x = cx + dx; if (x < 0 || x >= gw) continue; grid[y * gw + x] += p.dt * kern[(dy + r) * ks + dx + r]; }
+        }
+      }
+      let max = 0; for (let i = 0; i < grid.length; i++) if (grid[i] > max) max = grid[i];
+      const c = document.createElement("canvas"); c.width = gw; c.height = gh;
+      const cx = c.getContext("2d"), img = cx.createImageData(gw, gh), op = view.opacity / 100;
+      if (max > 0) for (let i = 0; i < grid.length; i++) {
+        const v = grid[i] / max; if (v < 0.04) continue;
+        const col = HEAT_LUT[Math.round(v * 255)];
+        img.data[i * 4] = col[0]; img.data[i * 4 + 1] = col[1]; img.data[i * 4 + 2] = col[2];
+        img.data[i * 4 + 3] = Math.round(clamp(v * 1.6) * op * 255);
+      }
+      cx.putImageData(img, 0, 0);
+      st._heat = { key, canvas: c };
+      return c;
+    }
+
+    /** Fixations via I-DT: >=100 ms with dispersion under a threshold tied to the spread setting. */
+    function fixationsOf(st) {
+      const pts = winSamples(st); if (pts.length < 3) return [];
+      const asp = st.h / st.w, thr = clamp((view.spread * 1.5) / 100, 0.03, 0.09);
+      const disp = (i, j) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let k = i; k <= j; k++) { const p = pts[k]; if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; } return (x1 - x0) + (y1 - y0) * asp; };
+      const out = []; let i = 0;
+      while (i < pts.length - 1) {
+        let j = i; while (j < pts.length - 1 && pts[j].t - pts[i].t < 100) j++;
+        if (pts[j].t - pts[i].t < 100) break;
+        if (disp(i, j) <= thr) {
+          while (j < pts.length - 1 && disp(i, j + 1) <= thr) j++;
+          let sx = 0, sy = 0; for (let k = i; k <= j; k++) { sx += pts[k].x; sy += pts[k].y; }
+          const n = j - i + 1;
+          out.push({ x: sx / n, y: sy / n, t: pts[i].t, dur: pts[j].t - pts[i].t + pts[j].dt });
+          i = j + 1;
+        } else i++;
+      }
+      return out;
+    }
+
+    function aoiStats(st, a) {
+      const pts = winSamples(st), inside = (p) => p.x >= a.x && p.x <= a.x + a.w && p.y >= a.y && p.y <= a.y + a.h;
+      let dwell = 0, total = 0, ttff = null, visits = 0, run = 0;
+      for (const p of pts) {
+        total += p.dt;
+        if (inside(p)) { dwell += p.dt; run += p.dt; if (ttff == null) ttff = p.t; }
+        else { if (run >= 100) visits++; run = 0; }
+      }
+      if (run >= 100) visits++;
+      return { dwell, share: total ? dwell / total : 0, ttff, visits };
+    }
+
+    function paintResult(c, W, H, st, live) {
+      if (st.kind === "video") { if (resVid.readyState >= 2) c.drawImage(resVid, 0, 0, W, H); else { c.fillStyle = "#000"; c.fillRect(0, 0, W, H); } }
+      else c.drawImage(st.img, 0, 0, W, H);
+      if (view.heat) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(heatCanvas(st), 0, 0, W, H); }
+      const k = W / 900;
+      if (view.fix) {
+        const fx = fixationsOf(st);
+        c.lineWidth = 1.5 * k; c.strokeStyle = "rgba(255,255,255,.75)"; c.beginPath();
+        fx.forEach((f, i) => (i ? c.lineTo(f.x * W, f.y * H) : c.moveTo(f.x * W, f.y * H)));
+        c.stroke();
+        c.font = `700 ${11 * k}px system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+        fx.forEach((f, i) => {
+          const r = (7 + Math.sqrt(f.dur) * 0.45) * k;
+          c.fillStyle = "rgba(15,18,24,.55)"; c.strokeStyle = "#fff"; c.lineWidth = 1.5 * k;
+          c.beginPath(); c.arc(f.x * W, f.y * H, r, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = "#fff"; c.fillText(String(i + 1), f.x * W, f.y * H + 0.5);
+        });
+      }
+      if (view.aoi) {
+        c.lineWidth = 2 * k; c.font = `600 ${12 * k}px system-ui, sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
+        st.aois.forEach((a) => {
+          c.strokeStyle = "#5eead4"; c.setLineDash([6 * k, 4 * k]); c.strokeRect(a.x * W, a.y * H, a.w * W, a.h * H); c.setLineDash([]);
+          const tw = c.measureText(a.name).width + 10 * k;
+          c.fillStyle = "rgba(8,10,14,.85)"; c.fillRect(a.x * W, a.y * H, tw, 18 * k);
+          c.fillStyle = "#5eead4"; c.fillText(a.name, a.x * W + 5 * k, a.y * H + 3 * k);
+        });
+        if (live && view.drag) {
+          const d = view.drag, x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1);
+          c.strokeStyle = "#fbbf24"; c.setLineDash([4 * k, 3 * k]); c.strokeRect(x * W, y * H, Math.abs(d.x1 - d.x0) * W, Math.abs(d.y1 - d.y0) * H); c.setLineDash([]);
+        }
+      }
+    }
+
+    const glCanvas = $("glCanvas");
+    function drawResults() {
+      const st = cur(); if (!st) return;
+      const wrapW = Math.max(300, $("glCanvasWrap").clientWidth - 16), maxH = Math.max(300, innerHeight * 0.6);
+      const sc = Math.min(wrapW / st.w, maxH / st.h), cssW = Math.round(st.w * sc), cssH = Math.round(st.h * sc), dpr = devicePixelRatio || 1;
+      const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
+      if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; glCanvas.style.width = cssW + "px"; glCanvas.style.height = cssH + "px"; }
+      const c = glCanvas.getContext("2d");
+      paintResult(c, pw, ph, st, true);
+      if (st.kind === "video" && view.replay) drawGazeDot(c, pw, ph, st);
+      drawTl();
+    }
+    let raf = 0;
+    const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { drawResults(); renderStats(); }); };
+
+    function renderStats() {
+      const st = cur(); if (!st || !st.meta) return;
+      const m = st.meta, win = winSamples(st), fx = fixationsOf(st);
+      const validPct = m.total ? Math.round((m.valid / m.total) * 100) : 0;
+      const onImg = win.length ? Math.round((win.filter((p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1).length / win.length) * 100) : 0;
+      const q = $("glQual"); q.textContent = `accuracy ${m.quality} · ±${Math.round(m.err)} px`; q.className = "badge " + (m.quality === "good" ? "ok" : m.quality === "fair" ? "warn" : "bad");
+      const li = [];
+      li.push(`<li>Usable gaze data: <b>${validPct}%</b> of frames${m.head ? ` (${m.head} dropped because the head moved)` : ""}${validPct < 60 ? " — low; treat results cautiously" : ""}.</li>`);
+      li.push(`<li>Looking at the image: <b>${onImg}%</b> of the selected time.</li>`);
+      if (fx.length) {
+        const mean = fx.reduce((x, f) => x + f.dur, 0) / fx.length, longest = fx.reduce((a, b) => (b.dur > a.dur ? b : a));
+        li.push(`<li>Fixations: <b>${fx.length}</b>, average <b>${Math.round(mean)} ms</b>, longest <b>${Math.round(longest.dur)} ms</b> (#${fx.indexOf(longest) + 1}).</li>`);
+        li.push(`<li>First fixation: <b>${Math.round(fx[0].t)} ms</b> in, at <b>${Math.round(fx[0].x * 100)}% across / ${Math.round(fx[0].y * 100)}% down</b>.</li>`);
+      } else li.push(`<li>No fixations in this time window.</li>`);
+      if (m.check) li.push(`<li>Accuracy check before this item: <b>±${Math.round(m.check.err)} px</b>${m.check.recal ? ` (it had drifted to ±${Math.round(m.check.before)} px, so it was recalibrated)` : ""}.</li>`);
+      const rx = reaction(st);
+      if (rx) {
+        li.push(`<li>Attention: looking at the stimulus <b>${Math.round(rx.attend * 100)}%</b> of the time; average engagement <b>${Math.round(rx.meanEng * 100)}%</b>.</li>`);
+        if (rx.topDom) li.push(`<li>Most frequent expression: ${EMO[rx.topDom[0]].emoji} <b>${EMO[rx.topDom[0]].label}</b> (${Math.round(rx.topDom[1] * 100)}% of the time, neutral excluded).</li>`);
+        if (rx.peaks.length) { const top = rx.peaks.reduce((a, b) => (b.inten > a.inten ? b : a)); li.push(`<li>Strongest reaction: ${EMO[top.key].emoji} <b>${EMO[top.key].label}</b> at <b>${mmss(top.t)}</b> (${Math.round(top.inten * 100)}%).</li>`); }
+        if (st.micro?.length) li.push(`<li>${st.micro.length} micro-expression${st.micro.length === 1 ? "" : "s"} flagged.</li>`);
+      } else li.push(`<li>Too little face data to build a reaction timeline.</li>`);
+      if (m.quality === "poor") li.push(`<li style="color:var(--warn)">Calibration accuracy was poor, so the map is only indicative. Recalibrate with steadier head position and better lighting.</li>`);
+      $("glStats").innerHTML = li.join("");
+      renderAois();
+    }
+    function renderAois() {
+      const st = cur(); const box = $("glAois");
+      if (!st.aois.length) { box.innerHTML = `<p class="gl-sub small">None yet. Drag on the image to draw one.</p>`; return; }
+      box.innerHTML = st.aois.map((a) => {
+        const s = aoiStats(st, a);
+        return `<div class="gl-aoi" data-id="${a.id}"><div class="row"><input value="${esc(a.name)}" aria-label="AOI name"><button data-del="${a.id}" title="Delete">✕</button></div>
+          <div class="m">${(s.dwell / 1000).toFixed(2)} s · ${Math.round(s.share * 100)}% of time · first look ${s.ttff == null ? "never" : Math.round(s.ttff) + " ms"} · ${s.visits} visit${s.visits === 1 ? "" : "s"}</div></div>`;
+      }).join("");
+    }
+    $("glAois").addEventListener("input", (e) => {
+      const id = +e.target.closest(".gl-aoi")?.dataset.id, a = cur().aois.find((x) => x.id === id);
+      if (a) { a.name = e.target.value; drawResults(); }
+    });
+    $("glAois").addEventListener("click", (e) => {
+      const id = +e.target.dataset?.del; if (!id) return;
+      cur().aois = cur().aois.filter((a) => a.id !== id); redraw();
+    });
+
+    // AOI drawing on the canvas
+    let aoiSeq = 0;
+    const pt = (e) => { const r = glCanvas.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
+    glCanvas.addEventListener("pointerdown", (e) => { const [x, y] = pt(e); view.drag = { x0: x, y0: y, x1: x, y1: y }; glCanvas.setPointerCapture(e.pointerId); });
+    glCanvas.addEventListener("pointermove", (e) => { if (!view.drag) return; [view.drag.x1, view.drag.y1] = pt(e); drawResults(); });
+    glCanvas.addEventListener("pointerup", () => {
+      const d = view.drag; view.drag = null; if (!d) return;
+      const w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
+      if (w > 0.02 && h > 0.02) cur().aois.push({ id: ++aoiSeq, name: `AOI ${cur().aois.length + 1}`, x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w, h });
+      redraw();
+    });
+
+    // controls
+    function syncControls() {
+      const st = cur(), dur = st.meta.dur / 1000;
+      for (const id of ["glFrom", "glTo"]) $(id).max = dur;
+      $("glFrom").value = view.from; $("glTo").value = view.to;
+      $("glFromV").textContent = view.from.toFixed(1) + " s"; $("glToV").textContent = view.to.toFixed(1) + " s";
+      $("glOpacity").value = view.opacity; $("glSpread").value = view.spread;
+      $("glSpreadV").textContent = view.spread.toFixed(1) + "% of width";
+      for (const [id, k] of [["glTogHeat", "heat"], ["glTogFix", "fix"], ["glTogAoi", "aoi"], ["glFollow", "follow"], ["glReplay", "replay"]]) $(id).setAttribute("aria-pressed", String(view[k]));
+    }
+    $("glFrom").addEventListener("input", (e) => { view.from = Math.min(+e.target.value, view.to - 0.1); syncControls(); redraw(); });
+    $("glTo").addEventListener("input", (e) => { view.to = Math.max(+e.target.value, view.from + 0.1); syncControls(); redraw(); });
+    $("glOpacity").addEventListener("input", (e) => { view.opacity = +e.target.value; redraw(); });
+    $("glSpread").addEventListener("input", (e) => { view.spread = +e.target.value; syncControls(); redraw(); });
+    for (const [id, k] of [["glTogHeat", "heat"], ["glTogFix", "fix"], ["glTogAoi", "aoi"]]) $(id).addEventListener("click", () => { view[k] = !view[k]; syncControls(); redraw(); });
+
+    function selectStimulus(i) {
+      lab.sel = i; const st = cur(), isVid = st.kind === "video";
+      resVid.pause();
+      view.from = 0; view.to = st.meta.dur / 1000; view.spread = Math.round(st.meta.spread * 2) / 2; view.follow = false; view.t = 0;
+      $("glTabs").innerHTML = lab.ran.map((s, j) => `<button class="tog" data-i="${j}" aria-pressed="${j === i}">${j + 1}. ${s.kind === "video" ? "▶ " : ""}${esc(s.name)}</button>`).join("");
+      $("glResSub").textContent = `${lab.ran.length} item${lab.ran.length === 1 ? "" : "s"} · ${isVid ? "video" : "image"}, ${mmss(st.meta.dur)}`;
+      $("glTransport").hidden = !isVid;
+      if (isVid) { if (resVid.dataset.id !== String(st.id)) { resVid.dataset.id = st.id; resVid.src = st.url; } else resVid.currentTime = 0; }
+      $("glPlay").textContent = "▶ Play"; updateTime();
+      syncControls(); renderMoments(); redraw(); makeThumbs(st);
+    }
+    $("glTabs").addEventListener("click", (e) => { const i = e.target.dataset?.i; if (i != null) selectStimulus(+i); });
+    function showResults() { if (!lab.ran.length) return; showScreen("results"); selectStimulus(Math.min(lab.sel, lab.ran.length - 1)); }
+    addEventListener("resize", () => { if (screens.results.classList.contains("on")) redraw(); });
+
+    // exports
+    const csvEsc = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    $("glPng").addEventListener("click", () => {
+      const st = cur(), sc = Math.min(1, 2000 / Math.max(st.w, st.h)), c = document.createElement("canvas");
+      c.width = Math.round(st.w * sc); c.height = Math.round(st.h * sc);
+      paintResult(c.getContext("2d"), c.width, c.height, st, false);
+      c.toBlob((b) => b && download(b, `${st.name.replace(/\.[^.]+$/, "")}-heatmap-${stamp()}.png`), "image/png");
+    });
+    $("glCsv").addEventListener("click", () => {
+      const rows = ["image,t_ms,x_norm,y_norm"];
+      for (const st of lab.ran) for (const p of st.samples) rows.push(`${csvEsc(st.name)},${Math.round(p.t)},${p.x.toFixed(4)},${p.y.toFixed(4)}`);
+      download(new Blob([rows.join("\n")], { type: "text/csv" }), `gaze-samples-${stamp()}.csv`);
+    });
+    $("glAoiCsv").addEventListener("click", () => {
+      const rows = [`image,aoi,x,y,w,h,window_from_s,window_to_s,dwell_ms,share_pct,first_look_ms,visits`];
+      for (const st of lab.ran) for (const a of st.aois) {
+        const s = aoiStats(st, a);
+        rows.push([csvEsc(st.name), csvEsc(a.name), a.x.toFixed(3), a.y.toFixed(3), a.w.toFixed(3), a.h.toFixed(3), view.from, view.to, Math.round(s.dwell), (s.share * 100).toFixed(1), s.ttff == null ? "" : Math.round(s.ttff), s.visits].join(","));
+      }
+      download(new Blob([rows.join("\n")], { type: "text/csv" }), `gaze-aois-${stamp()}.csv`);
+    });
+
+    /* ---------- reaction timeline, playback, moments ---------- */
+    const resVid = $("glResVid"), tlS2 = surface($("glTl"));
+    new ResizeObserver(() => { if (screens.results.classList.contains("on")) drawTl(); }).observe($("glTl"));
+
+    const avg3 = (a, i) => { let s = 0, n = 0; for (let k = i - 1; k <= i + 1; k++) if (a[k] != null) { s += a[k]; n++; } return s / n; };
+    /** Turn the recorded 10 Hz expression samples into intensity, engagement and reaction moments. */
+    function reaction(st) {
+      const e = st.emo; if (!e || e.length < 10) return null;
+      if (st._rx && st._rx.n === e.length) return st._rx;
+      const raw = e.map((p) => (p.face ? Math.max(...p.s) : 0));
+      const inten = raw.map((_, i) => avg3(raw, i));
+      const eng0 = e.map((p, i) => (p.face && p.on ? 0.35 + 0.65 * clamp(inten[i] * 1.5) : 0));
+      const eng = eng0.map((_, i) => { let s = 0, n = 0; for (let k = Math.max(0, i - 5); k <= Math.min(eng0.length - 1, i + 4); k++) { s += eng0[k]; n++; } return s / n; });
+      const present = inten.filter((_, i) => e[i].face);
+      const mean = present.reduce((x, y) => x + y, 0) / (present.length || 1);
+      const sd = Math.sqrt(present.reduce((x, y) => x + (y - mean) ** 2, 0) / (present.length || 1));
+      const thr = Math.max(0.3, mean + 0.75 * sd);
+      const cand = [];
+      for (let i = 1; i < inten.length - 1; i++) if (e[i].face && inten[i] >= thr && inten[i] >= inten[i - 1] && inten[i] >= inten[i + 1]) cand.push(i);
+      cand.sort((a, b) => inten[b] - inten[a]);
+      const peaks = [];
+      for (const i of cand) {
+        if (peaks.length >= 8) break;
+        if (peaks.every((p) => Math.abs(p.t - e[i].t) >= 2000)) {
+          const k = e[i].s.indexOf(Math.max(...e[i].s));
+          peaks.push({ t: e[i].t, i, inten: inten[i], key: EMO6[k], v: e[i].v, eng: eng[i] });
+        }
+      }
+      peaks.sort((a, b) => a.t - b.t);
+      const faceN = e.filter((p) => p.face).length || 1;
+      const dom = {}; for (const p of e) if (p.face && p.c !== "neutral") dom[p.c] = (dom[p.c] || 0) + 1;
+      const top = Object.entries(dom).sort((a, b) => b[1] - a[1])[0];
+      return (st._rx = {
+        n: e.length, inten, eng, peaks, thr,
+        attend: e.filter((p) => p.face && p.on).length / e.length,
+        meanEng: eng.reduce((x, y) => x + y, 0) / eng.length,
+        topDom: top ? [top[0], top[1] / faceN] : null,
+      });
+    }
+
+    function drawTl() {
+      const st = cur(), { ctx: c, w, h } = tlS2;
+      c.clearRect(0, 0, w, h);
+      if (!st?.meta || w < 40) return;
+      const dur = st.meta.dur, padL = 8, padR = 8, padT = 26, padB = 20, pw = w - padL - padR, ph = h - padT - padB;
+      const X = (t) => padL + clamp(t / dur) * pw;
+      c.font = "10px ui-monospace, monospace"; c.textBaseline = "alphabetic"; c.textAlign = "center"; c.lineWidth = 1;
+      for (let i = 0; i <= 8; i++) {
+        const t = (dur / 8) * i, x = X(t);
+        c.strokeStyle = "#1a202b"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
+        c.fillStyle = "#566074"; c.fillText(mmss(t), clamp(x, 14, w - 14), h - 4);
+      }
+      c.strokeStyle = "#2c3547"; c.beginPath(); c.moveTo(padL, padT + ph); c.lineTo(w - padR, padT + ph); c.stroke();
+      const rx = reaction(st);
+      if (!rx) { c.fillStyle = "#566074"; c.fillText("Not enough face data to build a reaction timeline.", w / 2, h / 2); return; }
+      const e = st.emo;
+      if (view.from > 0 || view.to < dur / 1000 - 0.05) { c.fillStyle = "rgba(94,234,212,.08)"; c.fillRect(X(view.from * 1000), padT, X(view.to * 1000) - X(view.from * 1000), ph); }
+      for (let i = 0; i < e.length; i++) {
+        const p = e[i], x0 = X(p.t), x1 = Math.max(x0 + 1, X(e[i + 1] ? e[i + 1].t : p.t + 100));
+        if (!p.face) { c.fillStyle = "#394252"; c.fillRect(x0, padT + ph + 3, x1 - x0, 4); continue; }
+        if (!p.on) { c.fillStyle = "rgba(251,191,36,.75)"; c.fillRect(x0, padT + ph + 3, x1 - x0, 4); }
+        const k = p.s.indexOf(Math.max(...p.s)), bh = rx.inten[i] * ph;
+        c.globalAlpha = 0.85; c.fillStyle = rx.inten[i] >= 0.12 ? EMO[EMO6[k]].color : "#475268";
+        c.fillRect(x0, padT + ph - bh, x1 - x0, bh); c.globalAlpha = 1;
+      }
+      c.setLineDash([4, 4]); c.strokeStyle = "rgba(255,255,255,.25)";
+      const ty = padT + ph * (1 - rx.thr); c.beginPath(); c.moveTo(padL, ty); c.lineTo(w - padR, ty); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = "#fff"; c.lineWidth = 1.6; c.beginPath();
+      rx.eng.forEach((v, i) => { const x = X(e[i].t), y = padT + ph * (1 - v); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+      c.stroke();
+      for (const m of st.micro || []) { c.fillStyle = EMO[m.key].color; const x = X(m.t); c.beginPath(); c.moveTo(x - 4, 6); c.lineTo(x + 4, 6); c.lineTo(x, 14); c.closePath(); c.fill(); }
+      c.textAlign = "center"; c.textBaseline = "middle"; c.font = "700 10px system-ui, sans-serif";
+      rx.peaks.forEach((pk, i) => {
+        const x = X(pk.t), y = Math.max(padT + 9, padT + ph * (1 - pk.inten) - 12);
+        c.fillStyle = EMO[pk.key].color; c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#0b0e13"; c.fillText(String(i + 1), x, y + 0.5);
+      });
+      if (st.kind === "video") { const x = X(view.t); c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, padT - 4); c.lineTo(x, padT + ph); c.stroke(); }
+    }
+
+    function nearestSample(st, t) {
+      const a = st.samples; if (!a.length) return null;
+      let lo = 0, hi = a.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (a[m].t < t) lo = m + 1; else hi = m; }
+      const p = a[lo], q = a[Math.max(0, lo - 1)], best = Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p;
+      return Math.abs(best.t - t) <= 250 ? best : null;
+    }
+    function drawGazeDot(c, W, H, st) {
+      const p = nearestSample(st, view.t); if (!p) return;
+      const k = W / 900;
+      c.shadowColor = "#fff"; c.shadowBlur = 14 * k; c.fillStyle = "rgba(255,255,255,.9)"; c.strokeStyle = "#0b0e13"; c.lineWidth = 2 * k;
+      c.beginPath(); c.arc(p.x * W, p.y * H, 9 * k, 0, Math.PI * 2); c.fill(); c.stroke(); c.shadowBlur = 0;
+    }
+
+    function updateTime() { const st = cur(); if (st?.meta) $("glTime").textContent = `${mmss(view.t)} / ${mmss(st.meta.dur)}`; }
+    function syncCursor() {
+      view.t = resVid.currentTime * 1000;
+      if (view.follow) { const dur = cur().meta.dur / 1000; view.from = Math.max(0, view.t / 1000 - 1); view.to = Math.min(dur, view.t / 1000 + 1); syncControls(); }
+      updateTime();
+    }
+    let playFrames = 0;
+    function playTick() {
+      if (resVid.paused) return;
+      syncCursor(); drawResults();
+      if (++playFrames % 15 === 0) renderStats();
+      requestAnimationFrame(playTick);
+    }
+    $("glPlay").addEventListener("click", () => { if (resVid.paused) resVid.play().catch(() => {}); else resVid.pause(); });
+    resVid.addEventListener("play", () => { $("glPlay").textContent = "⏸ Pause"; playTick(); });
+    resVid.addEventListener("pause", () => { $("glPlay").textContent = "▶ Play"; });
+    resVid.addEventListener("ended", () => { $("glPlay").textContent = "▶ Play"; });
+    resVid.addEventListener("seeked", () => { syncCursor(); redraw(); });
+    resVid.addEventListener("loadeddata", redraw);
+    $("glReplay").addEventListener("click", () => { view.replay = !view.replay; syncControls(); redraw(); });
+    $("glFollow").addEventListener("click", () => {
+      view.follow = !view.follow;
+      if (view.follow) syncCursor(); else { view.from = 0; view.to = cur().meta.dur / 1000; syncControls(); }
+      redraw();
+    });
+    const tlSeek = (e) => {
+      const st = cur(); if (!st?.meta || st.kind !== "video") return;
+      const r = $("glTl").getBoundingClientRect(), f = clamp((e.clientX - r.left - 8) / (r.width - 16));
+      resVid.currentTime = (f * st.meta.dur) / 1000;
+    };
+    let tlDrag = false;
+    $("glTl").addEventListener("pointerdown", (e) => { tlDrag = true; $("glTl").setPointerCapture(e.pointerId); tlSeek(e); });
+    $("glTl").addEventListener("pointermove", (e) => { if (tlDrag) tlSeek(e); });
+    $("glTl").addEventListener("pointerup", () => { tlDrag = false; });
+
+    function renderMoments() {
+      const st = cur(), box = $("glMoments"), rx = st && reaction(st);
+      if (!rx) { box.innerHTML = `<p class="gl-sub small">Not enough face data to find reaction moments.</p>`; return; }
+      if (!rx.peaks.length) { box.innerHTML = `<p class="gl-sub small">No standout reactions: expression stayed under the detection threshold (${Math.round(rx.thr * 100)}%).</p>`; return; }
+      box.innerHTML = rx.peaks.map((pk, i) => {
+        const em = EMO[pk.key];
+        return `<div class="gl-moment" data-t="${Math.round(pk.t)}" style="--c:${em.color}">${pk.thumb ? `<img src="${pk.thumb}" alt="">` : `<div class="ph"></div>`}<div><b>${i + 1}. ${mmss(pk.t)}</b> ${em.emoji} ${em.label} ${Math.round(pk.inten * 100)}%<br>engagement ${Math.round(pk.eng * 100)}%</div></div>`;
+      }).join("");
+    }
+    $("glMoments").addEventListener("click", (e) => {
+      const t = e.target.closest(".gl-moment")?.dataset.t; if (t == null) return;
+      if (cur().kind === "video") resVid.currentTime = +t / 1000; else { view.t = +t; drawResults(); }
+    });
+    /** Grab a small frame for each reaction moment by seeking a spare video element. */
+    async function makeThumbs(st) {
+      const rx = reaction(st);
+      if (st.kind !== "video" || !rx || st._thumbsDone) return;
+      st._thumbsDone = true;
+      const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.src = st.url;
+      if (!(await once(v, "loadeddata", 6000))) return;
+      for (const pk of rx.peaks) {
+        v.currentTime = pk.t / 1000;
+        await once(v, "seeked", 3000);
+        const c = document.createElement("canvas"); c.width = 128; c.height = Math.max(24, Math.round((128 * st.h) / st.w));
+        try { c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); pk.thumb = c.toDataURL("image/jpeg", 0.7); } catch { continue; }
+        if (cur() === st) renderMoments();
+      }
+    }
+    $("glRxCsv").addEventListener("click", () => {
+      const rows = ["image,t_ms,face,emotion,intensity,valence,arousal,happy,sad,angry,surprised,disgusted,fearful,on_stimulus,engagement,micro_event"];
+      for (const st of lab.ran) {
+        const rx = reaction(st); if (!rx) continue;
+        st.emo.forEach((p, i) => {
+          const mi = (st.micro || []).find((m) => m.t >= p.t && m.t < p.t + 100)?.key || "";
+          rows.push([csvEsc(st.name), Math.round(p.t), p.face ? 1 : 0, p.face ? p.c : "", rx.inten[i].toFixed(3), p.face ? p.v.toFixed(3) : "", p.face ? p.a.toFixed(3) : "",
+            ...(p.face ? p.s : ["", "", "", "", "", ""]), p.on ? 1 : 0, rx.eng[i].toFixed(3), mi].join(","));
+        });
+      }
+      download(new Blob([rows.join("\n")], { type: "text/csv" }), `reactions-${stamp()}.csv`);
+    });
+
+    /* ------------------------------------------------------------------ *
+     * Boot + render loop
+     * ------------------------------------------------------------------ */
+    let landmarker = null;
+    let lastVideoTime = -1;
+    let frames = 0, lastFps = performance.now(), latEma = 0;
+
+    async function createLandmarker(vision) {
+      const make = (delegate) => FaceLandmarker.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: "./face_landmarker.task", delegate },
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true,
+        runningMode: "VIDEO",
+        numFaces: 1,
+      });
+      try { return await make("GPU"); }
+      catch (e) { console.warn("GPU delegate unavailable, falling back to CPU", e); return await make("CPU"); }
+    }
+
+    function loop() {
+      requestAnimationFrame(loop);
+      if (!landmarker || paused || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+      lastVideoTime = video.currentTime;
+      const now = performance.now();
+
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      }
+
+      const t0 = performance.now();
+      const results = landmarker.detectForVideo(video, now);
+      latEma = latEma ? latEma * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
+
+      frames++;
+      if (now - lastFps >= 1000) {
+        $("fpsTag").textContent = `${frames} FPS`;
+        $("latTag").textContent = `${latEma.toFixed(1)} ms`;
+        frames = 0; lastFps = now;
+      }
+
+      const lm = results.faceLandmarks?.[0];
+      const cats = results.faceBlendshapes?.[0]?.categories;
+      if (lm && cats) {
+        latest = analyse(cats, lm, now, results.facialTransformationMatrixes?.[0]?.data);
+        lastFaceAt = now;
+        if (statusEl.dataset.kind !== "tracking") setStatus("tracking", "Tracking");
+        setStageMsg(null);
+      } else if (now - lastFaceAt > 400) {
+        if (statusEl.dataset.kind === "tracking") setStatus("noface", "No face");
+        setStageMsg("No face detected — look at the camera", "soft");
+        // let the expression decay so the UI doesn't freeze on a stale emotion
+        for (const k in smoothed) smoothed[k] *= 0.9;
+        smoothed.neutral = 1;
+        smoothV *= 0.9; smoothA *= 0.9;
+      }
+      if (lab.active) labFrame(lm && cats ? lm : null, lm && cats ? latest : null, now);
+      drawFrame(results, lm && cats ? latest : null);
+    }
+
+    (async function boot() {
+      try {
+        setStatus("loading", "Loading model…");
+        setStageMsg("Loading local model…");
+        const vision = await FilesetResolver.forVisionTasks("./wasm");
+        landmarker = await createLandmarker(vision);
+        drawingUtils = new DrawingUtils(ctx);
+
+        setStageMsg("Starting camera…");
+        await startCamera();
+
+        [calBtn, pauseBtn, snapBtn, recBtn].forEach((b) => (b.disabled = false));
+        await loadInitialProfile();
+        $("labOpen").disabled = false;
+        setStatus("ready", "Ready");
+        setStageMsg("No face detected — look at the camera", "soft");
+        loop();
+      } catch (err) {
+        showError(err);
+      }
+    })();
+  </script>
+</body>
+</html>
