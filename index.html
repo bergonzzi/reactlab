@@ -3,240 +3,391 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Reactlab</title>
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="ReactLab: on-device facial expression and webcam gaze analysis for testing images, ads and video. Nothing leaves your browser." />
+<title>ReactLab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%230b0d10'/%3E%3Ccircle cx='14' cy='14' r='10' fill='none' stroke='%235b9dff' stroke-width='2'/%3E%3Cpath d='M9 15c1.3 2 3 3 5 3s3.7-1 5-3' fill='none' stroke='%235b9dff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
 <style>
+  /* ================================================================== *
+   * Design tokens ("Instrument"): graphite surfaces, one signal blue,
+   * monospaced readouts. Colours meet WCAG AA on the surfaces they sit on.
+   * ================================================================== */
+  @font-face { font-family: "Inter"; src: url("./fonts/inter-latin-wght.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-wght.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
   :root {
-    --bg: #07090d;
-    --panel: #0f1218;
-    --panel-2: #151a23;
-    --line: #212836;
-    --line-2: #2c3547;
-    --text: #e8ecf3;
-    --muted: #8b95a7;
-    --dim: #566074;
-    --accent: #5eead4;
-    --accent-2: #38bdf8;
-    --warn: #fbbf24;
-    --bad: #f87171;
-    --good: #4ade80;
-    --radius: 14px;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg: #0b0d10;
+    --panel: #12151a;
+    --panel-2: #1a1e25;
+    --inset: #0b0d10;
+    --line: #252a33;
+    --line-2: #343a45;
+    --text: #e6e8eb;
+    --text-2: #c3c8cf;
+    --muted: #9aa3af;
+    --dim: #7d8693;
+    --accent: #5b9dff;
+    --accent-ink: #061226;
+    --accent-soft: rgba(91,157,255,.14);
+    --accent-text: #a9cbff;
+    --good: #3fb97f;  --good-text: #6fd39f;
+    --warn: #e8a93a;  --warn-text: #f0c06a;
+    --bad: #f0645a;   --bad-text: #ff958d;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --rail-w: 232px;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    background:
-      radial-gradient(1200px 600px at 15% -10%, #12202b 0%, transparent 60%),
-      radial-gradient(900px 500px at 100% 0%, #1a1530 0%, transparent 55%),
-      var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 18px clamp(12px, 2vw, 28px) 40px;
-    -webkit-font-smoothing: antialiased;
+    font-family: var(--sans); background: var(--bg); color: var(--text);
+    min-height: 100vh; -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.45;
   }
-  h1, h2, p { margin: 0; }
+  h1, h2, h3, p { margin: 0; }
+  a { color: #7fb2ff; }
+  a:hover { color: var(--accent-text); }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skip { position: absolute; left: 12px; top: -48px; z-index: 300; background: var(--accent); color: var(--accent-ink); padding: 8px 12px; border-radius: var(--radius-sm); font-weight: 600; }
+  .skip:focus { top: 12px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-  /* ---------- top bar ---------- */
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 16px; flex-wrap: wrap; margin: 0 auto 16px; max-width: 1480px;
+  /* ---------- controls ---------- */
+  button, select, .btn {
+    font: 500 13px/1 var(--sans); color: var(--text);
+    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+    min-height: 36px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background .15s, border-color .15s; text-decoration: none; white-space: nowrap;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .logo {
-    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
-    background: conic-gradient(from 210deg, var(--accent), var(--accent-2), #a78bfa, var(--accent));
-    color: #06121a; font-size: 20px; font-weight: 800;
+  button:hover:not(:disabled), .btn:hover { background: #222832; border-color: #454c59; color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  :focus-visible { outline: none; box-shadow: var(--focus); }
+  button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+  button.primary:hover:not(:disabled), .btn.primary:hover { background: #7fb2ff; color: var(--accent-ink); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+  button.ghost:hover:not(:disabled) { background: var(--panel-2); }
+  button.big, .btn.big { min-height: 44px; padding: 0 20px; font-size: 15px; }
+  button.danger::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+  button.danger.on { background: rgba(240,100,90,.14); border-color: rgba(240,100,90,.45); color: var(--bad-text); }
+  button.danger.on::before { border-radius: 2px; }
+  button.tog[aria-pressed="true"] { background: var(--accent-soft); border-color: rgba(91,157,255,.45); color: var(--accent-text); }
+  select { padding-right: 10px; max-width: 220px; }
+  kbd {
+    font: 500 11px/1 var(--mono); padding: 3px 5px; border-radius: 4px;
+    background: rgba(255,255,255,.07); color: var(--muted); border: 1px solid var(--line-2);
   }
-  .brand h1 { font-size: 1.02rem; font-weight: 650; letter-spacing: 0.01em; }
-  .brand p { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
-  .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .chip {
-    font-family: var(--mono); font-size: 0.76rem; color: var(--muted);
-    padding: 5px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
-    min-width: 74px; text-align: center;
+  button.primary kbd { background: rgba(0,0,0,.14); color: var(--accent-ink); border-color: transparent; }
+  input[type=range] { accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .range { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .range input { width: 110px; }
+
+  /* ---------- app shell ---------- */
+  .app { display: flex; min-height: 100vh; }
+  .rail {
+    position: sticky; top: 0; height: 100vh; width: var(--rail-w); flex: none; z-index: 30;
+    border-right: 1px solid #1e232b; background: var(--bg); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px;
   }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 20px; }
+  .brand b { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+  .nav-item {
+    width: 100%; justify-content: flex-start; gap: 12px; min-height: 40px; padding: 0 12px; border-color: transparent;
+    background: transparent; color: var(--muted); font-size: 14px; font-weight: 500;
+  }
+  .nav-item svg { flex: none; }
+  .nav-item:hover:not(:disabled) { background: var(--panel); border-color: transparent; color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--panel-2); color: var(--text); }
+  .nav-sep { height: 1px; background: #1e232b; margin: 10px 8px; }
+  .rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .privacy-note { display: flex; gap: 10px; padding: 12px; border-radius: 10px; background: var(--panel); font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .privacy-note svg { flex: none; margin-top: 1px; }
+  .content { flex: 1; min-width: 0; }
+  .view { padding: 20px clamp(16px, 2.2vw, 32px) 40px; max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .view[hidden] { display: none; }
+  .view-head { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+  .view-head h1 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .view-head .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .readout { font: 12px var(--mono); color: var(--muted); padding: 0 4px; }
+
+  @media (max-width: 860px) {
+    .app { flex-direction: column; }
+    .rail { position: sticky; top: 0; height: auto; width: 100%; flex-direction: row; align-items: center; padding: 8px 10px; border-right: 0; border-bottom: 1px solid #1e232b; overflow-x: auto; }
+    .brand { padding: 0 8px 0 4px; }
+    .brand b, .nav-sep, .rail-foot .privacy-note { display: none; }
+    .nav-item { width: auto; flex: none; }
+    .nav-item span { display: none; }
+    .rail-foot { margin: 0 0 0 auto; flex-direction: row; }
+    :root { --rail-w: 0px; }
+  }
+
+  /* ---------- status pill ---------- */
   .pill {
-    display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600;
-    padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
-    --c: var(--warn); color: var(--c);
+    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 500; --c: var(--warn); --t: var(--warn-text); color: var(--t);
+    background: color-mix(in srgb, var(--c) 13%, transparent);
   }
-  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
-  .pill[data-kind="tracking"] { --c: var(--good); }
-  .pill[data-kind="noface"]   { --c: var(--warn); }
-  .pill[data-kind="paused"]   { --c: var(--muted); }
-  .pill[data-kind="error"]    { --c: var(--bad); }
-  .pill[data-kind="ready"]    { --c: var(--accent-2); }
-  .pill[data-kind="tracking"] i { animation: pulse 1.6s ease-in-out infinite; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .pill[data-kind="tracking"] { --c: var(--good); --t: var(--good-text); }
+  .pill[data-kind="noface"]   { --c: var(--warn); --t: var(--warn-text); }
+  .pill[data-kind="paused"]   { --c: var(--dim);  --t: var(--muted); }
+  .pill[data-kind="error"]    { --c: var(--bad);  --t: var(--bad-text); }
+  .pill[data-kind="ready"], .pill[data-kind="loading"] { --c: var(--accent); --t: var(--accent-text); }
+  .pill[data-kind="tracking"] i { animation: pulse 1.8s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 
-  /* ---------- layout ---------- */
-  .layout {
-    display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr);
-    gap: 16px; max-width: 1480px; margin: 0 auto; align-items: start;
+  /* ---------- signal quality strip ---------- */
+  .quality { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 1100px) { .quality { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .quality { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .q {
+    display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; min-width: 0;
+    background: var(--panel); border: 1px solid var(--line); font-size: 13px; --c: var(--dim);
   }
-  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } }
+  .q i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .q span { color: var(--muted); }
+  .q b { margin-left: auto; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q[data-s="good"] { --c: var(--good); }
+  .q[data-s="warn"] { --c: var(--warn); }
+  .q[data-s="bad"]  { --c: var(--bad); }
 
-  .card {
-    background: linear-gradient(180deg, var(--panel-2), var(--panel) 40%);
-    border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px;
-  }
-  .card-h {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-bottom: 12px;
-  }
-  .card-h h2 {
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted);
-  }
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
+  .card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .card-h h2, details.card summary h2 { font-size: 15px; font-weight: 600; color: var(--text); }
+  .card-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 10px; }
   .badge {
-    font-size: 0.68rem; font-weight: 600; padding: 3px 8px; border-radius: 999px;
-    border: 1px solid var(--line-2); color: var(--muted);
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; height: 24px; padding: 0 10px;
+    border-radius: 999px; background: var(--panel-2); color: var(--muted); white-space: nowrap; font-family: var(--sans);
   }
-  .badge.ok { color: var(--good); border-color: #1f5c3a; background: #0d2418; }
-  .badge.warn { color: var(--warn); border-color: #5c4a14; background: #231c0a; }
+  .badge.ok { color: var(--good-text); background: rgba(63,185,127,.12); }
+  .badge.warn { color: var(--warn-text); background: rgba(232,169,58,.12); }
+  .badge.bad { color: var(--bad-text); background: rgba(240,100,90,.13); }
 
   /* ---------- stage ---------- */
   .stage-card { padding: 10px; }
-  .stage {
-    position: relative; border-radius: 10px; overflow: hidden; background: #05070a;
-    aspect-ratio: 16 / 9; border: 1px solid var(--line);
-  }
+  .stage { position: relative; border-radius: 9px; overflow: hidden; background: #050608; aspect-ratio: 16 / 9; }
   #webcam { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
   canvas#overlay { display: block; width: 100%; height: 100%; object-fit: contain; }
   .stage-msg {
-    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
-    padding: 24px; font-size: 0.95rem; color: var(--muted); line-height: 1.5;
-    background: rgba(5, 7, 10, 0.72); backdrop-filter: blur(3px);
-    transition: opacity .2s;
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+    font-size: 15px; color: var(--text-2); line-height: 1.55; background: rgba(5,6,8,.78); backdrop-filter: blur(3px);
   }
   .stage-msg[hidden] { display: none; }
   .stage-msg.soft { background: transparent; backdrop-filter: none; align-items: end; padding-bottom: 18px; pointer-events: none; }
-  .stage-msg.soft span { background: rgba(10,12,16,.75); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: .85rem; }
-  .stage-msg.error { color: #fecaca; }
-  .stage-msg code { font-family: var(--mono); background: #1a1f2a; padding: 1px 6px; border-radius: 5px; font-size: .82em; }
+  .stage-msg.soft span { background: rgba(11,13,16,.82); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: 13px; }
+  .stage-msg.error { color: var(--bad-text); }
+  .stage-msg code { font-family: var(--mono); background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-size: .85em; color: var(--text); }
   .rec-dot {
-    position: absolute; top: 12px; right: 12px; display: none; align-items: center; gap: 6px;
-    background: rgba(10,12,16,.75); border: 1px solid #5c1f1f; color: #fecaca;
-    font-family: var(--mono); font-size: .75rem; padding: 4px 10px; border-radius: 999px;
+    position: absolute; top: 12px; right: 12px; display: none; align-items: center; gap: 8px;
+    background: rgba(11,13,16,.85); color: var(--bad-text); font: 12px var(--mono); padding: 6px 10px; border-radius: 999px;
   }
   .rec-dot.on { display: inline-flex; }
   .rec-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); animation: pulse 1s infinite; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; padding: 12px 2px 2px; }
 
-  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: space-between; padding: 12px 4px 4px; }
-  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  button, select {
-    font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--text);
-    background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 9px;
-    padding: 7px 11px; cursor: pointer; transition: background .15s, border-color .15s, transform .05s;
+  /* View menu (overlay layers, camera, response) */
+  .menu { position: relative; }
+  .menu > summary { list-style: none; }
+  .menu > summary::-webkit-details-marker { display: none; }
+  .menu-pop {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 280px; padding: 14px; border-radius: var(--radius);
+    background: var(--panel-2); border: 1px solid var(--line-2); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: flex; flex-direction: column; gap: 12px;
   }
-  button:hover:not(:disabled) { background: #1d2430; border-color: #3b4660; }
-  button:active:not(:disabled) { transform: translateY(1px); }
-  button:disabled { opacity: .4; cursor: not-allowed; }
-  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-  button.primary { background: linear-gradient(180deg, #2dd4bf, #14b8a6); color: #04201c; border-color: transparent; }
-  button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #5eead4, #2dd4bf); }
-  button.danger.on { background: #4a1616; border-color: #8a2a2a; color: #fecaca; }
-  button.tog[aria-pressed="true"] { background: #10303a; border-color: #1f6b7f; color: #a5f3fc; }
-  kbd {
-    font-family: var(--mono); font-size: .66rem; margin-left: 6px; padding: 1px 5px;
-    border-radius: 4px; background: rgba(255,255,255,.08); color: var(--muted); font-weight: 500;
-  }
-  button.primary kbd { background: rgba(0,0,0,.18); color: #06403a; }
-  select { max-width: 180px; }
-  .range { display: inline-flex; align-items: center; gap: 8px; font-size: .75rem; color: var(--muted); }
-  .range input { accent-color: var(--accent); width: 90px; }
+  .menu-pop h3 { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .menu-pop .group button { flex: 1 1 auto; }
+  .menu-pop label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
+  .menu-pop select, .menu-pop input[type=range] { width: 100%; max-width: none; }
 
-  /* ---------- expression card ---------- */
-  .expr { --emo: #94a3b8; }
+  /* ---------- expression ---------- */
+  .expr { --emo: var(--dim); }
   .expr-main { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-  .emoji {
-    font-size: 2.6rem; width: 68px; height: 68px; display: grid; place-items: center; border-radius: 18px;
-    background: color-mix(in srgb, var(--emo) 14%, #0c0f14); border: 1px solid color-mix(in srgb, var(--emo) 45%, transparent);
-    box-shadow: 0 0 28px color-mix(in srgb, var(--emo) 22%, transparent);
-    transition: background .25s, border-color .25s, box-shadow .25s;
+  .emo-mark {
+    width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--emo);
+    background: color-mix(in srgb, var(--emo) 14%, var(--inset)); border: 1px solid color-mix(in srgb, var(--emo) 40%, transparent);
+    transition: color .25s, background .25s, border-color .25s;
   }
-  .emo-name { font-size: 1.7rem; font-weight: 750; color: var(--emo); line-height: 1.1; transition: color .25s; }
-  .emo-sub { font-size: .8rem; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
-  .bars { display: flex; flex-direction: column; gap: 7px; }
-  .bar-row { display: grid; grid-template-columns: 112px 1fr 38px; gap: 8px; align-items: center; font-size: .8rem; color: var(--muted); }
-  .bar-row .n { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
-  .bar-row .v { text-align: right; font-family: var(--mono); font-size: .75rem; }
-  .bar-row.active { color: var(--text); }
-  .track { height: 7px; background: #1a1f2a; border-radius: 999px; overflow: hidden; }
-  .track i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--c); opacity: .75; transition: width .12s linear, opacity .2s; }
-  .bar-row.active .track i { opacity: 1; box-shadow: 0 0 10px var(--c); }
+  .emo-name { font-size: 24px; font-weight: 700; color: var(--text); line-height: 1.1; letter-spacing: -.01em; }
+  .emo-sub { font: 12px var(--mono); color: var(--muted); margin-top: 4px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; vertical-align: middle; }
+  .bars { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 96px 1fr 40px; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  .bar-row .n { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .bar-row .v { text-align: right; font: 12px var(--mono); }
+  .bar-row.active { color: var(--text); font-weight: 500; }
+  .track { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+  .track i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--c); opacity: .7; transition: width .12s linear, opacity .2s; }
+  .bar-row.active .track i { opacity: 1; }
 
   /* ---------- tiles ---------- */
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .tile { background: #0b0e13; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; }
-  .tile .t { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); font-weight: 700; }
-  .tile .val { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; color: var(--accent-2); margin-top: 3px; }
-  .tile .val small { font-size: .7rem; color: var(--muted); font-weight: 500; margin-left: 3px; }
-  .tile .sub { font-size: .72rem; color: var(--muted); margin-top: 2px; min-height: 1em; }
-  .tile .track { margin-top: 7px; height: 5px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .tile .t { font-size: 12px; color: var(--muted); }
+  .tile .val { font: 600 20px var(--mono); color: var(--text); margin-top: 2px; }
+  .tile .val small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 3px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 1em; }
+  .tile .track { margin-top: 8px; height: 4px; }
 
   /* ---------- canvases ---------- */
   .cv { position: relative; width: 100%; }
   .cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .cv.square { aspect-ratio: 1 / 1; max-width: 300px; margin: 0 auto; }
-  .cv.tl { height: 190px; }
-  .legend { display: flex; gap: 12px; font-size: .72rem; color: var(--muted); flex-wrap: wrap; }
+  .cv.tl { height: 180px; }
+  .legend { display: flex; gap: 6px 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend b { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 
   /* ---------- pose ---------- */
-  .pose { display: grid; grid-template-columns: 1fr 112px; gap: 14px; align-items: center; }
-  .pose-rows { display: flex; flex-direction: column; gap: 10px; }
-  .prow { display: grid; grid-template-columns: 48px 1fr 62px; gap: 8px; align-items: center; font-size: .78rem; color: var(--muted); }
-  .prow .num { font-family: var(--mono); text-align: right; color: var(--text); font-size: .76rem; }
-  .cbar { position: relative; height: 6px; background: #1a1f2a; border-radius: 999px; }
-  .cbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line-2); }
-  .cbar i { position: absolute; top: 0; height: 100%; background: var(--accent-2); border-radius: 999px; transition: left .08s linear, width .08s linear; }
-  .gaze { aspect-ratio: 1/1; width: 112px; }
+  .pose { display: grid; grid-template-columns: 1fr 104px; gap: 14px; align-items: center; }
+  .pose-rows { display: flex; flex-direction: column; gap: 12px; }
+  .prow { display: grid; grid-template-columns: 44px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  .prow .num { font: 12px var(--mono); text-align: right; color: var(--text); }
+  .cbar { position: relative; height: 6px; background: var(--panel-2); border-radius: 999px; }
+  .cbar::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line-2); }
+  .cbar i { position: absolute; top: 0; height: 100%; background: var(--accent); border-radius: 999px; transition: left .08s linear, width .08s linear; }
+  .gaze { aspect-ratio: 1/1; width: 104px; }
 
-  /* ---------- raw blendshapes ---------- */
-  details.card summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  /* ---------- attention ---------- */
+  .focus-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .focus-big .num { font: 600 32px/1 var(--mono); color: var(--text); }
+  .focus-big .lbl { font-size: 13px; color: var(--muted); }
+
+  /* ---------- insights ---------- */
+  .insights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 760px) { .insights { grid-template-columns: 1fr; } }
+  .insights li {
+    display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.5; color: var(--text-2);
+    padding: 10px 12px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); --c: var(--muted);
+  }
+  .insights li > span:first-child { color: var(--c); padding-top: 1px; }
+  .insights li.good { --c: var(--good); }
+  .insights li.warn { --c: var(--warn); }
+  .insights li.bad  { --c: var(--bad); }
+  .insights li.wide { grid-column: 1 / -1; }
+
+  /* ---------- micro-expressions ---------- */
+  .micro-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
+  .micro-item {
+    display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; font-size: 13px;
+    padding: 8px 10px; border-radius: 8px; background: var(--inset); border: 1px solid var(--line);
+  }
+  .micro-item > span:first-child { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .micro-item .m { font: 12px var(--mono); color: var(--muted); }
+  .micro-empty { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* ---------- calibration & profile view ---------- */
+  .prof-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .prof-grid { grid-template-columns: 1fr; } }
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
+  .steps li > b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); font: 600 12px var(--mono); color: var(--accent-text); }
+  .teach-list { display: flex; flex-direction: column; gap: 6px; }
+  .teach-row {
+    display: grid; grid-template-columns: minmax(110px, 1fr) minmax(90px, auto) auto auto; gap: 10px; align-items: center; font-size: 14px;
+    padding: 8px 10px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line);
+  }
+  .teach-row > span:first-child { display: flex; align-items: center; gap: 10px; }
+  .teach-row .st { font: 12px var(--mono); color: var(--muted); }
+  .teach-row .st.ok { color: var(--good-text); }
+  .teach-row button { min-height: 32px; padding: 0 12px; }
+  .teach-msg { margin: 12px 0; font-size: 13px; color: var(--muted); min-height: 1.3em; line-height: 1.5; }
+  .teach-msg.warn { color: var(--warn-text); }
+  details.card summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-radius: 6px; }
   details.card summary::-webkit-details-marker { display: none; }
-  details.card summary h2 { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
-  details.card summary span { font-size: .75rem; color: var(--dim); }
+  details.card summary span { font-size: 13px; color: var(--muted); }
   details[open] summary { margin-bottom: 12px; }
-  .raw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 5px 18px; }
-  .raw-row { display: grid; grid-template-columns: 1fr 70px 34px; gap: 8px; align-items: center; font-size: .72rem; color: var(--muted); font-family: var(--mono); }
+  .raw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; }
+  .raw-row { display: grid; grid-template-columns: 1fr 70px 34px; gap: 8px; align-items: center; font: 12px var(--mono); color: var(--muted); }
   .raw-row .track { height: 4px; }
-  .raw-row .track i { background: var(--accent-2); }
+  .raw-row .track i { background: var(--accent); }
   .raw-row .v { text-align: right; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; text-align: right; }
+  .kv kbd { margin-left: 4px; }
 
-  /* ---------- Gaze Lab ---------- */
-  .gl { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: none; overflow: auto; }
+  /* ---------- onboarding dialog ---------- */
+  dialog.modal {
+    width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; padding: 0; border-radius: 16px;
+    border: 1px solid var(--line-2); background: var(--panel); color: var(--text);
+  }
+  dialog.modal::backdrop { background: rgba(5,6,8,.72); backdrop-filter: blur(4px); }
+  .ob { padding: 28px 32px 28px; display: flex; flex-direction: column; gap: 20px; }
+  .ob-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ob-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+  .ob-steps li { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; color: var(--muted); }
+  .ob-steps li b { font: 600 12px var(--mono); }
+  .ob-steps li[aria-current="step"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .ob-steps li.done { color: var(--good-text); }
+  .ob h2 { font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
+  .ob p.lead { font-size: 15px; line-height: 1.6; color: var(--muted); margin-top: 8px; }
+  .ob-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+  .ob-points li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }
+  .ob-points .ic { width: 36px; height: 36px; border-radius: 8px; background: var(--panel-2); display: grid; place-items: center; color: #7fb2ff; }
+  .ob-points b { display: block; font-size: 15px; font-weight: 600; }
+  .ob-points span.d { font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .ob-check { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: var(--text-2); padding: 14px 16px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); cursor: pointer; }
+  .ob-check input { margin-top: 2px; }
+  .ob-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .ob-pane[hidden] { display: none; }
+  .ob-preview { width: 100%; max-width: 480px; margin-inline: auto; aspect-ratio: 16 / 9; border-radius: 10px; background: #050608; display: block; border: 2px solid var(--line-2); }
+  .ob-preview[data-ok="1"] { border-color: var(--good); }
+  .ob-status { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); }
+  .consent { font-size: 13px; color: var(--muted); line-height: 1.55; padding: 12px 14px; border-left: 2px solid var(--line-2); margin-top: 8px; }
+  .shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px; color: var(--text-2); align-items: center; }
+
+  /* ---------- Studies workspace (Gaze Lab) ---------- */
+  .gl { position: fixed; top: 0; right: 0; bottom: 0; left: var(--rail-w); z-index: 40; background: var(--bg); display: none; overflow: auto; }
+  @media (max-width: 860px) { .gl { top: 57px; } }
   .gl.open { display: block; }
   .gl-screen { display: none; }
   .gl-screen.on { display: block; }
-  .gl-wrap { max-width: 860px; margin: 0 auto; padding: 24px 18px 48px; display: flex; flex-direction: column; gap: 14px; }
-  .gl-wrap.wide { max-width: 1500px; }
-  .gl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .gl-title { font-size: 1.4rem; font-weight: 700; }
-  .gl-sub { font-size: .85rem; color: var(--muted); margin-top: 4px; }
+  .gl-wrap { max-width: 1120px; margin: 0 auto; padding: 20px clamp(16px, 2.2vw, 32px) 48px; display: flex; flex-direction: column; gap: 16px; }
+  .gl-wrap.wide { max-width: 1560px; }
+  .gl-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .gl-title { font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+  .gl-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .stepper { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; flex-wrap: wrap; font-size: 13px; }
+  .stepper li { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; color: var(--muted); }
+  .stepper li b { font: 600 12px var(--mono); }
+  .stepper li.done { color: var(--good-text); }
+  .stepper li[aria-current="step"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; }
+  @media (max-width: 960px) { .setup-grid { grid-template-columns: 1fr; } }
+  .step-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--panel-2); font: 600 12px var(--mono); color: var(--accent-text); margin-right: 10px; }
+  .card-h h2 { display: flex; align-items: center; }
   .gl-drop {
-    display: block; text-align: center; padding: 26px 12px; border: 2px dashed var(--line-2); border-radius: 12px;
+    display: block; text-align: center; padding: 28px 12px; border: 1.5px dashed var(--line-2); border-radius: 10px;
     color: var(--muted); cursor: pointer; line-height: 1.6; transition: border-color .15s, background .15s;
   }
-  .gl-drop b { color: var(--text); }
-  .gl-drop span { font-size: .75rem; color: var(--dim); }
-  .gl-drop.over, .gl-drop:hover { border-color: var(--accent); background: rgba(94,234,212,.05); }
-  .gl-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
-  .gl-thumb { position: relative; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: #0b0e13; }
-  .gl-thumb img, .gl-thumb video { display: block; width: 100%; height: 84px; object-fit: cover; background: #151a23; }
-  .gl-thumb span { display: block; padding: 4px 7px; font-size: .7rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .gl-thumb button { position: absolute; top: 4px; right: 4px; padding: 1px 7px; font-size: .75rem; background: rgba(8,10,14,.8); }
-  .gl-form { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; font-size: .86rem; color: var(--muted); }
-  .gl-form input[type=number] { width: 64px; margin-left: 6px; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 7px; padding: 5px 7px; }
-  .gl-p { font-size: .85rem; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
-  .gl-tips { margin: 0 0 10px; padding-left: 18px; font-size: .8rem; color: var(--muted); line-height: 1.6; }
-  .gl-check { font-size: .82rem; color: var(--muted); }
-  .gl-err { color: var(--bad); font-size: .85rem; min-height: 1em; }
-  .gl-start { padding: 13px 18px; font-size: 1rem; }
-  #glStage { position: fixed; inset: 0; background: #000; cursor: none; overflow: hidden; z-index: 2; }
+  .gl-drop b { color: var(--text); font-weight: 600; }
+  .gl-drop span { font-size: 12px; color: var(--muted); }
+  .gl-drop.over, .gl-drop:hover { border-color: var(--accent); background: rgba(91,157,255,.05); }
+  .gl-drop:focus-within { box-shadow: var(--focus); }
+  .gl-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .gl-thumbs:empty { display: none; }
+  .gl-thumb { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--inset); }
+  .gl-thumb img, .gl-thumb video { display: block; width: 100%; aspect-ratio: 16 / 10; height: auto; object-fit: cover; background: var(--panel-2); }
+  .gl-thumb span { display: block; padding: 6px 8px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-thumb button { position: absolute; top: 6px; right: 6px; min-height: 28px; width: 28px; padding: 0; background: rgba(11,13,16,.85); }
+  .gl-form { display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: var(--text-2); }
+  .gl-form label, .gl-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-2); line-height: 1.45; }
+  .gl-check { align-items: flex-start; margin-top: 8px; }
+  .gl-check input { margin-top: 2px; }
+  .gl-form input[type=number] { width: 72px; font: 14px var(--mono); color: var(--text); background: var(--inset); border: 1px solid var(--line-2); border-radius: var(--radius-sm); padding: 7px 8px; }
+  .gl-p { font-size: 14px; color: var(--text-2); line-height: 1.55; margin-bottom: 8px; }
+  .gl-p:empty { display: none; }
+  .gl-tips { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .gl-err { color: var(--bad-text); font-size: 14px; min-height: 1em; }
+  .gl-start { width: 100%; }
+  .callout { padding: 14px 16px; border-radius: var(--radius); background: rgba(91,157,255,.07); border: 1px solid rgba(91,157,255,.28); font-size: 13px; line-height: 1.55; color: var(--text-2); }
+  #glStage { position: fixed; inset: 0; background: #000; cursor: none; overflow: hidden; z-index: 200; }
   #glStage > * { position: absolute; }
   #glImg { display: none; }
   #glStage[data-mode="img"] #glImg { display: block; }
@@ -244,309 +395,432 @@
   #glStage[data-mode="cal"] #glDot { display: block; }
   #glDot.pulse { animation: glPulse .7s ease-out; }
   @keyframes glPulse { from { transform: scale(2.8); opacity: .35; } to { transform: scale(1); opacity: 1; } }
-  #glCross { display: none; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 4rem; color: #8b95a7; font-weight: 200; }
+  #glCross { display: none; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 4rem; color: #9aa3af; font-weight: 200; }
   #glStage[data-mode="cross"] #glCross { display: block; }
-  #glHint { left: 0; right: 0; bottom: 34px; text-align: center; color: #8b95a7; font-size: .95rem; display: none; }
+  #glHint { left: 0; right: 0; bottom: 34px; text-align: center; color: #c3c8cf; font-size: 16px; display: none; }
   #glStage[data-mode="cal"] #glHint, #glStage[data-mode="msg"] #glHint { display: block; }
-  #glProg { left: 0; bottom: 0; right: 0; height: 4px; background: #11151c; }
+  #glProg { left: 0; bottom: 0; right: 0; height: 4px; background: #12151a; }
   #glProg i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   #glStage.noprev #glPreview, #glStage.noprev #glProg { display: none; }
-  #glHead { display: none; left: 50%; top: 14px; transform: translateX(-50%); width: 260px; text-align: center; font-size: .78rem; color: #8b95a7; }
+  #glHead { display: none; left: 50%; top: 14px; transform: translateX(-50%); width: 280px; text-align: center; font-size: 13px; color: #c3c8cf; }
   #glStage[data-mode="cal"] #glHead { display: block; }
-  #glHead .bar { height: 6px; border-radius: 3px; background: #1a202b; margin-top: 5px; overflow: hidden; }
+  #glHead .bar { height: 6px; border-radius: 3px; background: #1a1e25; margin-top: 6px; overflow: hidden; }
   #glHead .bar i { display: block; height: 100%; width: 0; background: var(--good); transition: width .15s, background .15s; }
   #glPreview { right: 14px; top: 14px; width: 160px; height: 120px; border-radius: 10px; border: 3px solid var(--bad); opacity: .85; }
   #glPreview[data-ok="1"] { border-color: var(--good); }
-  .gl-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-  .gl-tabs button[aria-pressed="true"] { background: #10303a; border-color: #1f6b7f; color: #a5f3fc; }
-  .gl-res-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
-  @media (max-width: 1000px) { .gl-res-grid { grid-template-columns: 1fr; } }
-  .gl-canvas-wrap { display: flex; justify-content: center; background: #05070a; border-radius: 10px; padding: 8px; }
-  #glCanvas { display: block; border-radius: 6px; cursor: crosshair; touch-action: none; }
-  .gl-side { display: flex; flex-direction: column; gap: 14px; }
-  .gl-ctl { display: flex; flex-direction: column; gap: 10px; font-size: .8rem; color: var(--muted); }
-  .gl-ctl label { display: flex; flex-direction: column; gap: 4px; }
-  .gl-ctl input[type=range] { width: 100%; accent-color: var(--accent); }
-  .gl-ctl b { color: var(--text); font-family: var(--mono); font-weight: 600; }
-  .gl-stats { list-style: none; margin: 0; padding: 0; font-size: .82rem; color: var(--muted); display: grid; gap: 6px; line-height: 1.4; }
-  .gl-stats b { color: var(--text); }
-  .gl-aoi { padding: 8px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); margin-bottom: 6px; font-size: .78rem; color: var(--muted); }
-  .gl-aoi .row { display: flex; gap: 6px; margin-bottom: 4px; }
-  .gl-aoi input { flex: 1; font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-bottom-color: var(--line-2); padding: 2px 4px; min-width: 0; }
-  .gl-aoi button { padding: 1px 8px; }
-  .gl-aoi .m { font-family: var(--mono); font-size: .72rem; }
   #glVid { display: none; background: #000; }
   #glStage[data-mode="vid"] #glVid { display: block; }
+
+  /* results */
+  .gl-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .gl-tabs button { min-height: 40px; border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); font-size: 14px; }
+  .gl-tabs button:hover:not(:disabled) { background: var(--panel); border-color: transparent; border-bottom-color: var(--line-2); }
+  .gl-tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; background: transparent; }
+  .gl-res-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .gl-res-grid { grid-template-columns: 1fr; } }
+  .gl-canvas-wrap { display: flex; justify-content: center; background: #050608; border-radius: 9px; padding: 8px; }
+  #glCanvas { display: block; border-radius: 6px; cursor: crosshair; touch-action: none; }
+  .gl-side { display: flex; flex-direction: column; gap: 16px; }
+  .seg { display: inline-flex; padding: 3px; border-radius: var(--radius-sm); background: var(--inset); border: 1px solid var(--line); gap: 2px; }
+  .seg button { min-height: 30px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); border-radius: 6px; }
+  .seg button:hover:not(:disabled) { background: var(--panel-2); border: 0; }
+  .seg button[aria-pressed="true"] { background: var(--line); color: var(--text); }
+  .gl-ctl { display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--muted); }
+  .gl-ctl label { display: flex; flex-direction: column; gap: 6px; }
+  .gl-ctl label > span { display: flex; justify-content: space-between; }
+  .gl-ctl input[type=range] { width: 100%; }
+  .gl-ctl b { color: var(--text); font: 500 12px var(--mono); }
+  .gl-stats { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--text-2); display: grid; gap: 8px; line-height: 1.5; }
+  .gl-stats li { padding-left: 14px; position: relative; }
+  .gl-stats li::before { content: ""; position: absolute; left: 0; top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); }
+  .gl-stats b { color: var(--text); font-weight: 600; }
+  .gl-aoi { padding: 10px 12px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .gl-aoi .row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .gl-aoi input { flex: 1; font: 500 14px var(--sans); color: var(--text); background: transparent; border: 1px solid transparent; border-bottom-color: var(--line-2); padding: 4px 2px; border-radius: 0; }
+  .gl-aoi input:focus-visible { border-bottom-color: var(--accent); box-shadow: none; }
+  .gl-aoi button { min-height: 28px; width: 28px; padding: 0; }
+  .gl-aoi .m { font: 12px var(--mono); }
   .gl-tr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .gl-tr[hidden] { display: none; }
-  .gl-tr .t { font-family: var(--mono); font-size: .8rem; color: var(--muted); min-width: 96px; }
-  .gl-tlbox { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-  .gl-tlbox .cv { height: 190px; }
+  .gl-tr .t { font: 13px var(--mono); color: var(--muted); min-width: 100px; }
+  .gl-tlbox { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .gl-tlbox .cv { height: 180px; }
   #glTl { cursor: pointer; touch-action: none; }
-  .gl-moment { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; padding: 6px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c); margin-bottom: 6px; cursor: pointer; font-size: .8rem; color: var(--muted); line-height: 1.4; }
-  .gl-moment:hover { background: #121722; }
-  .gl-moment img, .gl-moment .ph { width: 64px; height: 38px; object-fit: cover; border-radius: 5px; background: #151a23; display: block; }
-  .gl-moment b { color: var(--text); }
-  .small { font-size: .75rem; }
+  .gl-moment { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; padding: 8px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); margin-bottom: 6px; cursor: pointer; font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .gl-moment:hover { border-color: var(--line-2); background: #10131a; }
+  .gl-moment img, .gl-moment .ph { width: 72px; height: 42px; object-fit: cover; border-radius: 6px; background: var(--panel-2); display: block; }
+  .gl-moment b { color: var(--text); font-weight: 600; }
+  .export-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .small { font-size: 12px; }
   .muted { color: var(--muted); }
-  .insights { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  @media (max-width: 760px) { .insights { grid-template-columns: 1fr; } }
-  .insights li {
-    display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; font-size: .86rem; line-height: 1.45;
-    padding: 9px 12px; border-radius: 10px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--line-2);
-  }
-  .insights li.good { border-left-color: var(--good); }
-  .insights li.warn { border-left-color: var(--warn); }
-  .insights li.bad  { border-left-color: var(--bad); }
-  .insights li.wide { grid-column: 1 / -1; }
-  .insight-foot { margin: 10px 2px 0; font-size: .72rem; color: var(--dim); line-height: 1.4; }
-  .teach-list { display: flex; flex-direction: column; gap: 6px; }
-  .teach-row {
-    display: grid; grid-template-columns: 140px 1fr auto auto; gap: 10px; align-items: center; font-size: .86rem;
-    padding: 7px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c);
-  }
-  .teach-row .st { font-family: var(--mono); font-size: .75rem; color: var(--muted); }
-  .teach-row .st.ok { color: var(--good); }
-  .teach-row button { padding: 5px 11px; font-size: .76rem; }
-  .teach-msg { margin: 12px 0 10px; font-size: .8rem; color: var(--muted); min-height: 1.3em; line-height: 1.45; }
-  .teach-msg.warn { color: var(--warn); }
-  .badge.bad { color: var(--bad); border-color: #6b2222; background: #260e0e; }
-  .focus-big { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-  .focus-big .num { font-family: var(--mono); font-size: 2.4rem; font-weight: 750; color: var(--accent); line-height: 1; }
-  .focus-big .lbl { font-size: .78rem; color: var(--muted); }
-  .micro-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto; }
-  .micro-item {
-    display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; font-size: .82rem;
-    padding: 6px 10px; border-radius: 9px; background: #0b0e13; border: 1px solid var(--line); border-left: 3px solid var(--c);
-  }
-  .micro-item .m { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
-  .micro-empty { font-size: .8rem; color: var(--dim); line-height: 1.45; }
-  .foot { max-width: 1480px; margin: 18px auto 0; font-size: .74rem; color: var(--dim); text-align: center; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .foot { font-size: 12px; color: var(--muted); line-height: 1.5; text-align: center; padding: 8px 0 0; }
 </style>
 </head>
+
 <body>
-  <header class="topbar">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+  <!-- ===================== NAVIGATION RAIL ===================== -->
+  <nav class="rail" aria-label="Workspaces">
     <div class="brand">
-      <div class="logo" aria-hidden="true">◐</div>
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="14" cy="14" r="12" stroke="#5b9dff" stroke-width="2"/><path d="M8 15c1.6 2.4 3.6 3.6 6 3.6s4.4-1.2 6-3.6" stroke="#5b9dff" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="11" r="1.6" fill="#e6e8eb"/><circle cx="18" cy="11" r="1.6" fill="#e6e8eb"/></svg>
+      <b>ReactLab</b>
+    </div>
+    <button class="nav-item" id="navLive" aria-current="page" title="Live monitor"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Live monitor</span></button>
+    <button class="nav-item" id="labOpen" disabled title="Studies: show images or videos and see where people looked"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="10" cy="11" r="3"/><path d="M15 9l2 2-2 2M8 21h8"/></svg><span>Studies</span></button>
+    <button class="nav-item" id="navProfile" title="Calibration and expression profile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Calibration &amp; profile</span></button>
+    <div class="nav-sep" role="presentation"></div>
+    <button class="nav-item" id="navHelp" title="Getting started and keyboard shortcuts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg><span>Help &amp; shortcuts</span></button>
+    <div class="rail-foot">
+      <div class="privacy-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7fb2ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Runs on this device. Video and face data never leave your browser.</span></div>
+    </div>
+  </nav>
+
+  <div class="content" id="main" tabindex="-1">
+  <!-- ===================== LIVE MONITOR ===================== -->
+  <section class="view" id="viewLive" aria-labelledby="liveTitle">
+    <header class="view-head">
       <div>
-        <h1>Reactlab</h1>
-        <p>On-device face analysis · video never leaves this browser</p>
+        <h1 id="liveTitle">Live monitor</h1>
+        <p class="sub">Facial expression, attention and head pose from your webcam, in real time.</p>
+      </div>
+      <div class="head-actions">
+        <span class="pill" id="status" data-kind="loading" role="status" aria-live="polite"><i></i><span id="statusText">Loading model…</span></span>
+        <span class="readout" id="fpsTag" title="Processed frames per second">-- FPS</span>
+        <span class="readout" id="latTag" title="Model inference time per frame">-- ms</span>
+        <details class="menu" id="viewMenu">
+          <summary class="btn" aria-label="View options">View
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="menu-pop">
+            <h3>Overlay</h3>
+            <div class="group">
+              <button class="tog" data-setting="tess" aria-pressed="true" title="Full face mesh">Mesh <kbd>M</kbd></button>
+              <button class="tog" data-setting="contours" aria-pressed="true" title="Face contours, lips, eyes, brows">Contours</button>
+              <button class="tog" data-setting="iris" aria-pressed="true">Iris</button>
+              <button class="tog" data-setting="hud" aria-pressed="true" title="Face box and emotion tag">HUD <kbd>H</kbd></button>
+              <button class="tog" data-setting="mirror" aria-pressed="true">Mirror</button>
+            </div>
+            <label for="camSelect">Camera
+              <select id="camSelect" disabled><option>Camera…</option></select></label>
+            <label for="smooth">Response: higher reacts faster, lower is steadier
+              <input type="range" id="smooth" min="10" max="80" value="35" /></label>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="quality" role="group" aria-label="Signal quality">
+      <div class="q" id="qFace"><i></i><span>Face</span><b>Waiting</b></div>
+      <div class="q" id="qLight"><i></i><span>Lighting</span><b>Checking</b></div>
+      <div class="q" id="qHead"><i></i><span>Head</span><b>--</b></div>
+      <div class="q" id="qNeutral" data-s="warn"><i></i><span>Neutral</span><b>Not calibrated</b></div>
+      <div class="q" id="qSpeed"><i></i><span>Speed</span><b>--</b></div>
+    </div>
+
+    <div class="layout">
+      <div class="col">
+        <div class="card stage-card">
+          <div class="stage">
+            <video id="webcam" autoplay playsinline muted></video>
+            <canvas id="overlay" aria-label="Webcam view with face tracking overlay"></canvas>
+            <div class="stage-msg" id="stageMsg"><span>Loading local model…</span></div>
+            <div class="rec-dot" id="recDot"><span id="recTime">00:00</span></div>
+          </div>
+          <div class="toolbar">
+            <div class="group">
+              <button id="calibrateBtn" class="primary" disabled>Calibrate neutral<kbd>C</kbd></button>
+              <button id="resetBtn" class="ghost" title="Clear calibration" disabled>Reset</button>
+            </div>
+            <div class="group">
+              <button id="pauseBtn" disabled>Pause<kbd>P</kbd></button>
+              <button id="snapBtn" disabled>Snapshot<kbd>S</kbd></button>
+              <button id="recBtn" class="danger" disabled>Record<kbd>R</kbd></button>
+              <button id="exportBtn" disabled title="Download the last recording as CSV">Export CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>In plain English</h2><span class="badge" id="insightBadge">Live</span></div>
+          <ul class="insights" id="insights" aria-live="off"><li><span></span><span>Waiting for a face…</span></li></ul>
+          <p class="card-note">These describe facial movement, not true feelings. People can look neutral when they feel strongly, and smile when they don't.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Last 60 seconds</h2>
+            <div class="legend">
+              <span><b style="background:var(--accent)"></b>Valence</span>
+              <span><b style="background:var(--warn)"></b>Arousal (dashed)</span>
+              <span><b style="background:linear-gradient(90deg,#f2c14e,#6fd3e8,#f0645a)"></b>Dominant expression</span>
+              <span>▾ Micro-expression</span>
+            </div>
+          </div>
+          <div class="cv tl"><canvas id="timeline" role="img" aria-label="Valence and arousal over the last 60 seconds"></canvas></div>
+        </div>
+      </div>
+
+      <aside class="col" aria-label="Measurements">
+        <div class="card expr" id="exprCard">
+          <div class="card-h"><h2>Expression</h2><span class="badge warn" id="calBadge">Uncalibrated</span></div>
+          <div class="expr-main">
+            <div class="emo-mark" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5c1.1 1.4 2.4 2 4 2s2.9-.6 4-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg><span id="emoEmoji" hidden></span></div>
+            <div>
+              <div class="emo-name" id="emoName" aria-live="polite">—</div>
+              <div class="emo-sub" id="emoSub">Waiting for face…</div>
+            </div>
+          </div>
+          <div class="bars" id="bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Attention</h2><span class="badge" id="alertBadge">Measuring…</span></div>
+          <div class="focus-big"><span class="num" id="focusNum">--</span><span class="lbl">/ 100 focus, last 30 s</span></div>
+          <div class="track"><i id="focusBar" style="--c:var(--accent)"></i></div>
+          <div class="tiles" style="margin-top:12px">
+            <div class="tile">
+              <div class="t">Eye closure (PERCLOS)</div>
+              <div class="val"><span id="perclos">--</span><small>%</small></div>
+              <div class="sub">last 60 s, over 8% = tired</div>
+            </div>
+            <div class="tile">
+              <div class="t">Looking away</div>
+              <div class="val"><span id="awayPct">--</span><small>%</small></div>
+              <div class="sub">last 30 s</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Affect map</h2><span class="badge" id="vaTag">V +0.00 · A +0.00</span></div>
+          <div class="cv square"><canvas id="radar" role="img" aria-label="Valence and arousal map"></canvas></div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Blinks &amp; symmetry</h2></div>
+          <div class="tiles">
+            <div class="tile">
+              <div class="t">Blink rate</div>
+              <div class="val"><span id="blinkBpm">--</span><small>/min</small></div>
+              <div class="sub" id="blinkSub">measuring…</div>
+            </div>
+            <div class="tile">
+              <div class="t">Blinks</div>
+              <div class="val" id="blinkTotal">0</div>
+              <div class="sub" id="blinkState">Eyes open</div>
+            </div>
+            <div class="tile">
+              <div class="t">Blink duration</div>
+              <div class="val"><span id="blinkDur">--</span><small>ms</small></div>
+              <div class="sub">average, last 30</div>
+            </div>
+            <div class="tile">
+              <div class="t">Asymmetry</div>
+              <div class="val"><span id="asymScore">0</span><small>%</small></div>
+              <div class="sub" id="asymLabel">Balanced</div>
+              <div class="track"><i id="asymBar" style="--c:var(--good)"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Head pose &amp; gaze</h2><span class="badge" id="poseBadge" title="3D pose from the model's transformation matrix; calibrate to zero it">3D pose</span></div>
+          <div class="pose">
+            <div class="pose-rows">
+              <div class="prow"><span>Yaw</span><div class="cbar"><i id="yawBar"></i></div><span class="num" id="yawNum">0°</span></div>
+              <div class="prow"><span>Pitch</span><div class="cbar"><i id="pitchBar"></i></div><span class="num" id="pitchNum">0°</span></div>
+              <div class="prow"><span>Roll</span><div class="cbar"><i id="rollBar"></i></div><span class="num" id="rollNum">0°</span></div>
+            </div>
+            <div class="cv gaze"><canvas id="gaze" role="img" aria-label="Eye direction"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h2>Micro-expressions</h2><span class="badge" id="microCount">0 detected</span></div>
+          <div class="micro-list" id="microList">
+            <div class="micro-empty">Brief 60 to 400 ms flashes of expression show up here. Calibrate first and face the camera; talking can trigger false flags.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <p class="foot">Press <kbd>?</kbd> for keyboard shortcuts. Expression scores are heuristics over facial muscle activations, not a diagnosis of how someone feels.</p>
+  </section>
+
+  <!-- ===================== CALIBRATION & PROFILE ===================== -->
+  <section class="view" id="viewProfile" hidden aria-labelledby="profTitle">
+    <header class="view-head">
+      <div>
+        <h1 id="profTitle">Calibration &amp; profile</h1>
+        <p class="sub">Tune the expression readings to one person's face. Everything is stored on this device only.</p>
+      </div>
+    </header>
+    <div class="prof-grid">
+      <div class="col">
+        <div class="card">
+          <div class="card-h"><h2>Teach expressions</h2><span class="badge" id="teachBadge">0/6 taught</span></div>
+          <div class="teach-list" id="teachList"></div>
+          <div class="teach-msg" id="teachMsg" role="status">Calibrate your neutral face first, then record each expression: a 2 s countdown, then hold it for 3 s. Teach look-alike pairs (angry and disgusted) back to back and exaggerate what makes them different.</div>
+          <div class="group">
+            <button id="profSave">Save profile…</button>
+            <button id="profLoad">Load…</button>
+            <button class="tog" data-setting="learned" aria-pressed="true" title="Use your taught patterns instead of the built-in formulas for taught emotions">Use learned patterns</button>
+            <button id="profClear" class="ghost">Clear all</button>
+            <input type="file" id="profFile" accept="application/json,.json" hidden />
+          </div>
+        </div>
+        <details class="card" id="rawDetails">
+          <summary><h2>Raw blendshapes (52)</h2><span>Show</span></summary>
+          <div class="raw-grid" id="rawGrid"></div>
+        </details>
+      </div>
+      <div class="col">
+        <div class="card">
+          <div class="card-h"><h2>Camera</h2><span class="badge warn" id="profCalBadge">Uncalibrated</span></div>
+          <canvas class="ob-preview" id="profPreview" width="480" height="270" aria-label="Camera preview"></canvas>
+          <div class="group" style="margin-top:12px"><button class="primary" id="profCalBtn">Calibrate neutral</button><span class="small muted">or press <kbd>C</kbd> on the Live monitor</span></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>How it works</h2></div>
+          <ol class="steps">
+            <li><b>1</b><span><strong>Calibrate neutral.</strong> Relax your face and press <kbd>C</kbd>. This sets the zero point for every expression and for head pose.</span></li>
+            <li><b>2</b><span><strong>Teach expressions</strong> (optional). Record each one so the scores follow your face instead of generic formulas.</span></li>
+            <li><b>3</b><span><strong>Save the profile</strong> as <code>profile.json</code> next to <code>index.html</code>. It loads automatically next time.</span></li>
+          </ol>
+        </div>
+        <div class="callout">A taught profile describes one person's facial movements. Treat <code>profile.json</code> as personal data: don't share or commit it.</div>
       </div>
     </div>
-    <div class="top-right">
-      <button id="labOpen" class="primary" disabled title="Load images or ads and see where a viewer looked">🔬 Gaze Lab</button>
-      <span class="pill" id="status" data-kind="loading" role="status" aria-live="polite"><i></i><span id="statusText">Loading model…</span></span>
-      <span class="chip" id="fpsTag" title="Processed frames per second">-- FPS</span>
-      <span class="chip" id="latTag" title="Model inference time per frame">-- ms</span>
-    </div>
-  </header>
+  </section>
+  </div>
+  </div>
 
-  <main class="layout">
-    <!-- ============ LEFT ============ -->
-    <section class="col">
-      <div class="card stage-card">
-        <div class="stage">
-          <video id="webcam" autoplay playsinline muted></video>
-          <canvas id="overlay" aria-label="Webcam view with face tracking overlay"></canvas>
-          <div class="stage-msg" id="stageMsg"><span>Loading local model…</span></div>
-          <div class="rec-dot" id="recDot"><span id="recTime">00:00</span></div>
-        </div>
-
-        <div class="toolbar">
-          <div class="group">
-            <button id="calibrateBtn" class="primary" disabled>Calibrate neutral<kbd>C</kbd></button>
-            <button id="resetBtn" title="Clear calibration" disabled>Reset</button>
-            <button id="pauseBtn" disabled>Pause<kbd>P</kbd></button>
-            <button id="snapBtn" disabled>Snapshot<kbd>S</kbd></button>
-            <button id="recBtn" class="danger" disabled>● Record<kbd>R</kbd></button>
-            <button id="exportBtn" disabled>Export CSV</button>
-          </div>
-          <div class="group">
-            <button class="tog" data-setting="tess" aria-pressed="true" title="Full face mesh">Mesh<kbd>M</kbd></button>
-            <button class="tog" data-setting="contours" aria-pressed="true" title="Face contours, lips, eyes, brows">Contours</button>
-            <button class="tog" data-setting="iris" aria-pressed="true">Iris</button>
-            <button class="tog" data-setting="hud" aria-pressed="true" title="Face box and emotion tag">HUD<kbd>H</kbd></button>
-            <button class="tog" data-setting="mirror" aria-pressed="true">Mirror</button>
-            <label class="sr-only" for="camSelect">Camera</label>
-            <select id="camSelect" disabled><option>Camera…</option></select>
-            <label class="range" title="Higher = faster reaction, lower = steadier">Response
-              <input type="range" id="smooth" min="10" max="80" value="35" />
-            </label>
-          </div>
-        </div>
+  <!-- ===================== ONBOARDING + HELP ===================== -->
+  <dialog class="modal" id="onboard" aria-labelledby="obTitle">
+    <div class="ob">
+      <div class="ob-top">
+        <ol class="ob-steps" id="obSteps">
+          <li aria-current="step"><b>1</b>Welcome</li>
+          <li><b>2</b>Camera check</li>
+          <li><b>3</b>Neutral face</li>
+        </ol>
+        <button class="ghost" id="obSkip">Skip setup</button>
       </div>
 
-      <div class="card">
-        <div class="card-h"><h2>In plain English</h2><span class="badge" id="insightBadge">live</span></div>
-        <ul class="insights" id="insights"><li><span>⏳</span><span>Waiting for a face…</span></li></ul>
-        <p class="insight-foot">These describe facial movement, not true feelings. People look neutral when they feel strongly, and smile when they don't.</p>
+      <div class="ob-pane" id="obP1">
+        <h2 id="obTitle">Measure reactions to images and video, right in your browser</h2>
+        <p class="lead">ReactLab reads facial movement and estimated gaze from a webcam to show where people look and how their expression changes while they watch.</p>
+      </div>
+      <ul class="ob-points" id="obPoints">
+        <li><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><div><b>Nothing leaves this device</b><span class="d">The model runs locally. No video, images or face data are uploaded, and there is no analytics.</span></div></li>
+        <li><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg></span><div><b>Estimates, not verdicts</b><span class="d">Expression scores describe muscle movement, not true feelings. Webcam gaze is accurate to about 2 to 4 cm on screen.</span></div></li>
+        <li><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><div><b>Testing other people?</b><span class="d">Ask for their consent first: face data counts as biometric data in many places.</span>
+          <details><summary class="small" style="cursor:pointer;color:#7fb2ff;margin-top:4px">Sample consent wording</summary><p class="consent">"This session uses your webcam to estimate where you look and how your facial expression changes while you watch some images or videos. Processing happens on this computer only; no video is recorded or uploaded. Only summary numbers (gaze points and expression scores) are kept. You can stop at any time by pressing Esc."</p></details></div></li>
+      </ul>
+      <label class="ob-check" id="obAgreeRow"><input type="checkbox" id="obAgree" autofocus /> I understand that ReactLab will use my camera and that results are estimates.</label>
+
+      <div class="ob-pane" id="obP2" hidden>
+        <h2>Camera check</h2>
+        <p class="lead">Allow camera access when your browser asks. Sit about 50 to 70 cm from the screen, with light in front of you rather than behind.</p>
+        <canvas class="ob-preview" id="obPreview" width="320" height="180" style="margin-top:16px" aria-label="Camera preview"></canvas>
+        <p class="ob-status" id="obCamStatus" role="status" style="margin-top:12px">Waiting for the camera…</p>
       </div>
 
-      <div class="card">
-        <div class="card-h">
-          <h2>Last 60 seconds</h2>
-          <div class="legend">
-            <span><b style="background:var(--accent)"></b>Valence</span>
-            <span><b style="background:var(--warn)"></b>Arousal</span>
-            <span><b style="background:linear-gradient(90deg,#facc15,#60a5fa,#f87171)"></b>Dominant emotion</span>
-            <span>▾ Micro-expression</span>
-          </div>
-        </div>
-        <div class="cv tl"><canvas id="timeline"></canvas></div>
+      <div class="ob-pane" id="obP3" hidden>
+        <h2>Calibrate your neutral face</h2>
+        <p class="lead">Look at the camera, relax your face and keep still for about 2 seconds. This sets the zero point for every expression and for head pose.</p>
+        <p class="ob-status" id="obCalStatus" role="status" style="margin-top:12px">Ready when you are.</p>
       </div>
 
-      <div class="card">
-        <div class="card-h"><h2>Teach expressions</h2><span class="badge" id="teachBadge">0/6 taught</span></div>
-        <div class="teach-list" id="teachList"></div>
-        <div class="teach-msg" id="teachMsg">Calibrate your neutral face first, then record each expression: a 2 s countdown, then hold it for 3 s. Teach look-alike pairs (angry / disgusted) back to back and exaggerate what makes them different.</div>
+      <div class="ob-actions">
+        <button class="ghost" id="obBack" hidden>Back</button>
+        <span></span>
         <div class="group">
-          <button id="profSave">Save profile…</button>
-          <button id="profLoad">Load…</button>
-          <button id="profClear">Clear all</button>
-          <button class="tog" data-setting="learned" aria-pressed="true" title="Use your taught patterns instead of the built-in formulas for taught emotions">Use learned</button>
-          <input type="file" id="profFile" accept="application/json,.json" hidden />
+          <button class="big primary" id="obNext" disabled>Continue</button>
         </div>
       </div>
+    </div>
+  </dialog>
 
-      <details class="card" id="rawDetails">
-        <summary><h2>Raw blendshapes (52)</h2><span>click to expand</span></summary>
-        <div class="raw-grid" id="rawGrid"></div>
-      </details>
-    </section>
-
-    <!-- ============ RIGHT ============ -->
-    <aside class="col">
-      <div class="card expr" id="exprCard">
-        <div class="card-h"><h2>Expression</h2><span class="badge warn" id="calBadge">Uncalibrated</span></div>
-        <div class="expr-main">
-          <div class="emoji" id="emoEmoji">😐</div>
-          <div>
-            <div class="emo-name" id="emoName">—</div>
-            <div class="emo-sub" id="emoSub">Waiting for face…</div>
-          </div>
-        </div>
-        <div class="bars" id="bars"></div>
+  <dialog class="modal" id="helpDlg" aria-labelledby="helpTitle">
+    <div class="ob">
+      <div class="ob-top"><h2 id="helpTitle" style="font-size:20px">Help &amp; shortcuts</h2><button class="ghost" id="helpClose">Close</button></div>
+      <div class="shortcuts">
+        <kbd>C</kbd><span>Calibrate neutral face</span>
+        <kbd>P</kbd><span>Pause or resume</span>
+        <kbd>S</kbd><span>Save a snapshot</span>
+        <kbd>R</kbd><span>Start or stop recording</span>
+        <kbd>M</kbd><span>Toggle face mesh</span>
+        <kbd>H</kbd><span>Toggle the HUD</span>
+        <kbd>Esc</kbd><span>Stop a running study</span>
+        <kbd>?</kbd><span>Show this panel</span>
       </div>
+      <div class="ob-actions"><span class="small muted">Shortcuts work on the Live monitor.</span><button id="helpTour">Run the setup again</button></div>
+    </div>
+  </dialog>
 
-      <div class="card">
-        <div class="card-h"><h2>Affect map</h2><span class="badge" id="vaTag">V +0.00 · A +0.00</span></div>
-        <div class="cv square"><canvas id="radar"></canvas></div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h2>Biometrics</h2></div>
-        <div class="tiles">
-          <div class="tile">
-            <div class="t">Blink rate</div>
-            <div class="val"><span id="blinkBpm">--</span><small>BPM</small></div>
-            <div class="sub" id="blinkSub">measuring…</div>
-          </div>
-          <div class="tile">
-            <div class="t">Blinks</div>
-            <div class="val" id="blinkTotal">0</div>
-            <div class="sub" id="blinkState">Eyes open</div>
-          </div>
-          <div class="tile">
-            <div class="t">Asymmetry</div>
-            <div class="val"><span id="asymScore">0</span><small>%</small></div>
-            <div class="sub" id="asymLabel">Balanced</div>
-            <div class="track"><i id="asymBar" style="--c:var(--good)"></i></div>
-          </div>
-          <div class="tile">
-            <div class="t">Blink duration</div>
-            <div class="val"><span id="blinkDur">--</span><small>ms</small></div>
-            <div class="sub">average, last 30</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h2>Head pose &amp; gaze</h2><span class="badge" id="poseBadge" title="3D pose from the model's transformation matrix; calibrate to zero it">3D pose</span></div>
-        <div class="pose">
-          <div class="pose-rows">
-            <div class="prow"><span>Yaw</span><div class="cbar"><i id="yawBar"></i></div><span class="num" id="yawNum">0°</span></div>
-            <div class="prow"><span>Pitch</span><div class="cbar"><i id="pitchBar"></i></div><span class="num" id="pitchNum">0°</span></div>
-            <div class="prow"><span>Roll</span><div class="cbar"><i id="rollBar"></i></div><span class="num" id="rollNum">0°</span></div>
-          </div>
-          <div class="cv gaze"><canvas id="gaze"></canvas></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h2>Attention &amp; alertness</h2><span class="badge" id="alertBadge">Measuring…</span></div>
-        <div class="focus-big"><span class="num" id="focusNum">--</span><span class="lbl">/ 100 focus · last 30 s</span></div>
-        <div class="track"><i id="focusBar" style="--c:var(--accent)"></i></div>
-        <div class="tiles" style="margin-top:12px">
-          <div class="tile">
-            <div class="t">Eye closure (PERCLOS)</div>
-            <div class="val"><span id="perclos">--</span><small>%</small></div>
-            <div class="sub">last 60 s · &gt;8% tired</div>
-          </div>
-          <div class="tile">
-            <div class="t">Looking away</div>
-            <div class="val"><span id="awayPct">--</span><small>%</small></div>
-            <div class="sub">last 30 s</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><h2>Micro-expressions</h2><span class="badge" id="microCount">0 detected</span></div>
-        <div class="micro-list" id="microList">
-          <div class="micro-empty">Brief 60–400 ms flashes of expression show up here. Calibrate first and face the camera; talking can trigger false flags.</div>
-        </div>
-      </div>
-    </aside>
-  </main>
-
-  <p class="foot">Shortcuts: <b>C</b> calibrate · <b>P</b> pause · <b>S</b> snapshot · <b>R</b> record · <b>M</b> mesh · <b>H</b> HUD. Expression scores are heuristics over facial muscle activations, not a diagnosis of how someone feels.</p>
-
-  <!-- ===================== GAZE LAB OVERLAY ===================== -->
-  <div class="gl" id="gl" role="dialog" aria-label="Gaze Lab">
+  <!-- ===================== STUDIES (GAZE LAB) ===================== -->
+  <div class="gl" id="gl" role="region" aria-label="Studies">
     <section class="gl-screen on" id="glSetup">
       <div class="gl-wrap">
         <div class="gl-head">
-          <div><h2 class="gl-title">🔬 Gaze Lab</h2><p class="gl-sub">Load images or ads, calibrate once, then see where a viewer looked and for how long.</p></div>
-          <div class="group"><button id="glLast" hidden>View last results</button><button id="glClose">Close ✕</button></div>
+          <div><h1 class="gl-title">New study</h1><p class="gl-sub">Show images or video full screen, then see where the viewer looked and how they reacted.</p></div>
+          <div class="group"><button id="glLast" hidden>View last results</button><button id="glClose" class="ghost">Back to live monitor</button></div>
         </div>
-        <div class="card">
-          <div class="card-h"><h2>1 · Stimuli</h2><span class="badge" id="glCount">0 images</span></div>
-          <label class="gl-drop" id="glDrop" for="glFiles"><b>Drop images or videos here</b> or click to choose<br><span>PNG, JPG, WebP, GIF, MP4 or WebM — several at once is fine</span></label>
-          <input type="file" id="glFiles" accept="image/*,video/*" multiple hidden />
-          <div class="gl-thumbs" id="glThumbs"></div>
-        </div>
-        <div class="card">
-          <div class="card-h"><h2>2 · Session</h2></div>
-          <div class="gl-form">
-            <label>Seconds per image (videos play to the end)<input type="number" id="glDur" min="1" max="60" value="5" /></label>
-            <label><input type="checkbox" id="glRandom" /> Randomise order</label>
-            <label><input type="checkbox" id="glCrossChk" checked /> 1 s centre cross before each image</label>
+        <ol class="stepper" aria-label="Study steps">
+          <li id="stStim" aria-current="step"><b>1</b>Stimuli</li>
+          <li id="stSet"><b>2</b>Settings</li>
+          <li id="stCal"><b>3</b>Calibrate</li>
+          <li><b>4</b>Run</li>
+          <li><b>5</b>Results</li>
+        </ol>
+        <div class="setup-grid">
+          <div class="col">
+            <div class="card">
+              <div class="card-h"><h2><span class="step-n">1</span>Stimuli</h2><span class="badge" id="glCount">0 images</span></div>
+              <label class="gl-drop" id="glDrop" for="glFiles"><b>Drop images or videos here</b> or click to choose<br><span>PNG, JPG, WebP, GIF, MP4 or WebM. Several at once is fine.</span></label>
+              <input type="file" id="glFiles" accept="image/*,video/*" multiple class="sr-only" />
+              <div class="gl-thumbs" id="glThumbs"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h2><span class="step-n">2</span>Session settings</h2></div>
+              <div class="gl-form">
+                <label>Seconds per image <input type="number" id="glDur" min="1" max="60" value="5" /> <span class="small muted">Videos play to the end.</span></label>
+                <label><input type="checkbox" id="glRandom" /> Randomise order</label>
+                <label><input type="checkbox" id="glCrossChk" checked /> Show a centre cross for 1 s before each item</label>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h2><span class="step-n">3</span>Gaze calibration</h2><span class="badge warn" id="glCalBadge">Not calibrated</span></div>
+              <p class="gl-p" id="glCalStatus"></p>
+              <p class="gl-p" id="glEmoTip" style="color:var(--warn-text)"></p>
+              <ul class="gl-tips">
+                <li>Sit about 50 to 70 cm from the screen, face centred, lit from the front (no window behind you).</li>
+                <li>Keep your head still during calibration and the test; move only your eyes.</li>
+              </ul>
+              <label class="gl-check"><input type="checkbox" id="glRecal" /> Recalibrate before starting</label>
+              <label class="gl-check"><input type="checkbox" id="glRecheck" checked /> Quick accuracy re-check between items (about 7 s; recalibrates automatically if accuracy has drifted)</label>
+            </div>
+          </div>
+          <div class="col">
+            <div class="card">
+              <div class="card-h"><h2>Ready to run</h2></div>
+              <p class="gl-p">The study opens full screen. Calibration runs first if needed, then each item is shown in turn.</p>
+              <p class="gl-err" id="glErr" role="alert"></p>
+              <button class="primary big gl-start" id="glStart" disabled>Start study</button>
+              <p class="small muted" style="margin-top:10px">Press <kbd>Esc</kbd> at any time to stop.</p>
+            </div>
+            <div class="callout">Webcam gaze is accurate to roughly 2 to 4 cm on screen: good for "logo vs. headline vs. price", not for individual words.</div>
           </div>
         </div>
-        <div class="card">
-          <div class="card-h"><h2>3 · Calibration</h2><span class="badge warn" id="glCalBadge">Not calibrated</span></div>
-          <p class="gl-p" id="glCalStatus"></p>
-          <p class="gl-p" id="glEmoTip" style="color:var(--warn)"></p>
-          <ul class="gl-tips">
-            <li>Sit about 50–70 cm from the screen, face centred, lit from the front (no window behind you).</li>
-            <li>Keep your head still during calibration and the test; move only your eyes.</li>
-            <li>Webcam gaze is accurate to roughly 2–4 cm on screen: fine for "logo vs. headline vs. price", not for individual words.</li>
-          </ul>
-          <label class="gl-check"><input type="checkbox" id="glRecal" /> Recalibrate before starting</label>
-          <label class="gl-check"><input type="checkbox" id="glRecheck" checked /> Quick accuracy re-check between items (about 7 s; recalibrates automatically if accuracy has drifted)</label>
-        </div>
-        <p class="gl-err" id="glErr"></p>
-        <button class="primary gl-start" id="glStart" disabled>Start study (full screen) — Esc to abort</button>
       </div>
     </section>
 
-    <section class="gl-screen" id="glStage" data-mode="msg">
+    <section class="gl-screen" id="glStage" data-mode="msg" aria-label="Study in progress">
       <img id="glImg" alt="" />
       <video id="glVid" playsinline></video>
       <div id="glDot"></div>
-      <div id="glCross">+</div>
-      <div id="glHint"></div>
+      <div id="glCross" aria-hidden="true">+</div>
+      <div id="glHint" role="status"></div>
       <div id="glHead"><span id="glHeadTxt">Head steadiness</span><div class="bar"><i></i></div></div>
       <div id="glProg"><i></i></div>
       <canvas id="glPreview" width="160" height="120"></canvas>
@@ -555,48 +829,53 @@
     <section class="gl-screen" id="glResults">
       <div class="gl-wrap wide">
         <div class="gl-head">
-          <div><h2 class="gl-title">Results</h2><p class="gl-sub" id="glResSub"></p></div>
-          <div class="group"><button id="glBack">← Setup / run again</button><button id="glClose2">Close ✕</button></div>
+          <div><h1 class="gl-title">Results</h1><p class="gl-sub" id="glResSub"></p></div>
+          <div class="group"><button id="glBack">New run</button><button id="glClose2" class="ghost">Back to live monitor</button></div>
         </div>
-        <div class="gl-tabs" id="glTabs"></div>
+        <div class="gl-tabs" id="glTabs" role="group" aria-label="Stimuli"></div>
         <div class="gl-res-grid">
           <div class="card">
-            <div class="gl-canvas-wrap" id="glCanvasWrap"><canvas id="glCanvas"></canvas></div>
+            <div class="card-h">
+              <div class="seg" role="group" aria-label="Layers">
+                <button id="glTogHeat" aria-pressed="true">Heat map</button>
+                <button id="glTogFix" aria-pressed="true">Gaze plot</button>
+                <button id="glTogAoi" aria-pressed="true">AOIs</button>
+              </div>
+              <span class="small muted">Drag on the picture to draw an area of interest.</span>
+            </div>
+            <div class="gl-canvas-wrap" id="glCanvasWrap"><canvas id="glCanvas" aria-label="Stimulus with heat map, gaze plot and areas of interest"></canvas></div>
             <video id="glResVid" playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
             <div class="gl-tr" id="glTransport" hidden>
               <button id="glPlay">▶ Play</button>
               <span class="t" id="glTime">0:00 / 0:00</span>
               <button class="tog" id="glReplay" aria-pressed="true" title="Show where the viewer was looking as the video plays">Gaze dot</button>
-              <button class="tog" id="glFollow" aria-pressed="false" title="Heatmap and gaze plot follow the playhead (±1 s)">Heat follows playhead</button>
+              <button class="tog" id="glFollow" aria-pressed="false" title="Heat map and gaze plot follow the playhead (±1 s)">Heat follows playhead</button>
             </div>
-            <p class="gl-sub small">Drag on the picture to draw an area of interest (AOI).</p>
             <div class="gl-tlbox">
               <div class="card-h"><h2>Reaction timeline</h2>
-                <div class="legend"><span><b style="background:linear-gradient(90deg,#facc15,#c084fc,#f87171)"></b>Expression strength (colour = emotion)</span><span><b style="background:#fff"></b>Engagement</span><span>▾ Micro-expression</span><span>① Reaction moment</span></div>
+                <div class="legend"><span><b style="background:linear-gradient(90deg,#f2c14e,#6fd3e8,#f0645a)"></b>Expression strength, coloured by emotion</span><span><b style="background:#fff"></b>Engagement</span><span>▾ Micro-expression</span><span>① Reaction moment</span></div>
               </div>
-              <div class="cv"><canvas id="glTl"></canvas></div>
-              <p class="gl-sub small">Engagement = looking at the stimulus × (35% base + 65% expression strength), smoothed over 1 s. It's a rough composite for comparing moments within one viewing, not an absolute score. Amber strip = looking away; grey = face not visible. Click the timeline to jump (videos).</p>
+              <div class="cv"><canvas id="glTl" role="img" aria-label="Reaction timeline"></canvas></div>
+              <p class="card-note">Engagement = looking at the stimulus × (35% base + 65% expression strength), smoothed over 1 s. Use it to compare moments within one viewing, not as an absolute score. Amber strip: looking away. Grey: face not visible. Click the timeline to jump (videos).</p>
             </div>
           </div>
           <div class="gl-side">
-            <div class="card">
-              <div class="card-h"><h2>View</h2><span class="badge" id="glQual">—</span></div>
-              <div class="gl-ctl">
-                <label>From <b id="glFromV">0.0 s</b><input type="range" id="glFrom" min="0" max="5" step="0.1" value="0" /></label>
-                <label>To <b id="glToV">5.0 s</b><input type="range" id="glTo" min="0" max="5" step="0.1" value="5" /></label>
-                <label>Heat opacity<input type="range" id="glOpacity" min="10" max="100" value="70" /></label>
-                <label>Spread <b id="glSpreadV"></b><input type="range" id="glSpread" min="2" max="20" step="0.5" value="6" /></label>
-                <div class="group">
-                  <button class="tog" id="glTogHeat" aria-pressed="true">Heatmap</button>
-                  <button class="tog" id="glTogFix" aria-pressed="true">Gaze plot</button>
-                  <button class="tog" id="glTogAoi" aria-pressed="true">AOIs</button>
-                </div>
-              </div>
-            </div>
-            <div class="card"><div class="card-h"><h2>Summary</h2></div><ul class="gl-stats" id="glStats"></ul></div>
+            <div class="card"><div class="card-h"><h2>Summary</h2><span class="badge" id="glQual">—</span></div><ul class="gl-stats" id="glStats"></ul></div>
             <div class="card"><div class="card-h"><h2>Reaction moments</h2></div><div id="glMoments"></div></div>
             <div class="card"><div class="card-h"><h2>Areas of interest</h2></div><div id="glAois"><p class="gl-sub small">None yet.</p></div></div>
-            <div class="card"><div class="group"><button id="glPng">Export PNG</button><button id="glCsv">Samples CSV</button><button id="glAoiCsv">AOI CSV</button><button id="glRxCsv">Reaction CSV</button></div></div>
+            <div class="card">
+              <div class="card-h"><h2>View</h2></div>
+              <div class="gl-ctl">
+                <label><span>From <b id="glFromV">0.0 s</b></span><input type="range" id="glFrom" min="0" max="5" step="0.1" value="0" /></label>
+                <label><span>To <b id="glToV">5.0 s</b></span><input type="range" id="glTo" min="0" max="5" step="0.1" value="5" /></label>
+                <label><span>Heat opacity</span><input type="range" id="glOpacity" min="10" max="100" value="70" /></label>
+                <label><span>Spread <b id="glSpreadV"></b></span><input type="range" id="glSpread" min="2" max="20" step="0.5" value="6" /></label>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h2>Export</h2></div>
+              <div class="export-row"><button id="glPng">Heat map PNG</button><button id="glCsv">Samples CSV</button><button id="glAoiCsv">AOI CSV</button><button id="glRxCsv">Reaction CSV</button></div>
+            </div>
           </div>
         </div>
       </div>
@@ -686,15 +965,17 @@
      * ------------------------------------------------------------------ */
     // va = anchor on the valence/arousal circumplex
     const EMOTIONS = [
-      { key: "happy",     label: "Happy",     emoji: "😄", color: "#facc15", va: [ 0.80,  0.50] },
-      { key: "sad",       label: "Sad",       emoji: "😢", color: "#60a5fa", va: [-0.70, -0.50] },
-      { key: "angry",     label: "Angry",     emoji: "😠", color: "#f87171", va: [-0.60,  0.70] },
-      { key: "surprised", label: "Surprised", emoji: "😲", color: "#c084fc", va: [ 0.10,  0.90] },
-      { key: "disgusted", label: "Disgusted", emoji: "🤢", color: "#a3e635", va: [-0.70,  0.20] },
-      { key: "fearful",   label: "Fearful",   emoji: "😨", color: "#fb923c", va: [-0.70,  0.80] },
-      { key: "neutral",   label: "Neutral",   emoji: "😐", color: "#94a3b8", va: [ 0.00,  0.00] },
+      { key: "happy",     label: "Happy",     emoji: "😄", color: "#f2c14e", va: [ 0.80,  0.50] },
+      { key: "sad",       label: "Sad",       emoji: "😢", color: "#4f6fe0", va: [-0.70, -0.50] },
+      { key: "angry",     label: "Angry",     emoji: "😠", color: "#f0645a", va: [-0.60,  0.70] },
+      { key: "surprised", label: "Surprised", emoji: "😲", color: "#6fd3e8", va: [ 0.10,  0.90] },
+      { key: "disgusted", label: "Disgusted", emoji: "🤢", color: "#b48cf2", va: [-0.70,  0.20] },
+      { key: "fearful",   label: "Fearful",   emoji: "😨", color: "#e88bc4", va: [-0.70,  0.80] },
+      { key: "neutral",   label: "Neutral",   emoji: "😐", color: "#8a94a3", va: [ 0.00,  0.00] },
     ];
     const EMO = Object.fromEntries(EMOTIONS.map((e) => [e.key, e]));
+    /** Small coloured marker for an emotion (replaces emoji: consistent, readable, colour + label). */
+    const emoDot = (e) => `<span class="dot" style="--c:${e.color}" aria-hidden="true"></span>`;
 
     // Build the bars once
     const barsEl = $("bars");
@@ -703,7 +984,7 @@
       const row = document.createElement("div");
       row.className = "bar-row";
       row.style.setProperty("--c", e.color);
-      row.innerHTML = `<span class="n"><span>${e.emoji}</span>${e.label}</span><div class="track"><i></i></div><span class="v">0%</span>`;
+      row.innerHTML = `<span class="n">${emoDot(e)}${e.label}</span><div class="track"><i></i></div><span class="v">0%</span>`;
       barsEl.appendChild(row);
       barRefs[e.key] = { row, fill: row.querySelector("i"), val: row.querySelector(".v") };
     }
@@ -868,7 +1149,7 @@
     for (const e of TEACHABLE) {
       const row = document.createElement("div");
       row.className = "teach-row"; row.style.setProperty("--c", e.color);
-      row.innerHTML = `<span>${e.emoji} ${e.label}</span><span class="st"></span><button class="rec">Record</button><button class="clr" title="Forget this expression">✕</button>`;
+      row.innerHTML = `<span>${emoDot(e)}${e.label}</span><span class="st"></span><button class="rec">Record</button><button class="clr" title="Forget this expression" aria-label="Forget ${e.label}">✕</button>`;
       teachListEl.appendChild(row);
       const r = { st: row.querySelector(".st"), rec: row.querySelector(".rec"), clr: row.querySelector(".clr") };
       r.rec.addEventListener("click", () => startTeach(e.key));
@@ -882,7 +1163,7 @@
       for (const e of TEACHABLE) {
         const t = profile?.emotions[e.key], r = teachRows[e.key];
         if (t) count++;
-        if (!(busy && teach.key === e.key)) { r.st.textContent = t ? `✓ ${t.n} frames` : "not taught"; r.st.className = "st" + (t ? " ok" : ""); }
+        if (!(busy && teach.key === e.key)) { r.st.textContent = t ? `taught · ${t.n} frames` : "not taught"; r.st.className = "st" + (t ? " ok" : ""); }
         r.rec.textContent = t ? "Re-record" : "Record";
         r.rec.disabled = busy || !calibrated;
         r.rec.title = calibrated ? "" : "Calibrate neutral first";
@@ -942,9 +1223,9 @@
     function drawTeachBanner(W) {
       const e = EMO[teach.key], now = performance.now(), k = W / 960;
       const text = teach.phase === "ready"
-        ? `Get ready — ${e.emoji} ${e.label} in ${Math.max(1, Math.ceil((READY_MS - (now - teach.t0)) / 1000))}`
-        : `Hold ${e.emoji} ${e.label}…  ${Math.min(100, Math.round(((now - teach.t0) / CAPTURE_MS) * 100))}%`;
-      ctx.font = `700 ${18 * k}px system-ui, sans-serif`;
+        ? `Get ready: ${e.label} in ${Math.max(1, Math.ceil((READY_MS - (now - teach.t0)) / 1000))}`
+        : `Hold ${e.label}…  ${Math.min(100, Math.round(((now - teach.t0) / CAPTURE_MS) * 100))}%`;
+      ctx.font = `600 ${18 * k}px Inter, system-ui, sans-serif`;
       const w = ctx.measureText(text).width + 36 * k, h = 38 * k, x = (W - w) / 2, y = 14 * k;
       ctx.fillStyle = "rgba(8,10,14,.9)"; roundRect(ctx, x, y, w, h, 12 * k); ctx.fill();
       ctx.strokeStyle = e.color; ctx.lineWidth = 2 * k; ctx.stroke();
@@ -1151,17 +1432,18 @@
       calBtn.disabled = false;
       calBtn.firstChild.textContent = "Recalibrate";
       resetBtn.disabled = false;
-      $("calBadge").textContent = "Calibrated";
-      $("calBadge").className = "badge ok";
+      $("calBadge").textContent = $("profCalBadge").textContent = "Calibrated";
+      $("calBadge").className = $("profCalBadge").className = "badge ok";
       renderTeach();
+      obCalibrated();
     }
     calBtn.addEventListener("click", startCalibration);
     resetBtn.addEventListener("click", () => {
       baseline = {}; poseBase = { yaw: 0, pitch: 0 }; calibrated = false;
       calBtn.firstChild.textContent = "Calibrate neutral";
       resetBtn.disabled = true;
-      $("calBadge").textContent = "Uncalibrated";
-      $("calBadge").className = "badge warn";
+      $("calBadge").textContent = $("profCalBadge").textContent = "Uncalibrated";
+      $("calBadge").className = $("profCalBadge").className = "badge warn";
       renderTeach();
     });
 
@@ -1180,10 +1462,10 @@
       const lm = results.faceLandmarks?.[0];
       if (lm && drawingUtils) {
         if (settings.tess) drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_TESSELATION, { color: "#ffffff22", lineWidth: 1 });
-        if (settings.contours) drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_CONTOURS, { color: "#5eead4aa", lineWidth: 1.6 });
+        if (settings.contours) drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_CONTOURS, { color: "#5b9dffaa", lineWidth: 1.6 });
         if (settings.iris) {
-          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_LEFT_IRIS, { color: "#38bdf8", lineWidth: 1.6 });
-          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_RIGHT_IRIS, { color: "#38bdf8", lineWidth: 1.6 });
+          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_LEFT_IRIS, { color: "#6fd3e8", lineWidth: 1.6 });
+          drawingUtils.drawConnectors(lm, FaceLandmarker.FACE_LANDMARKS_RIGHT_IRIS, { color: "#6fd3e8", lineWidth: 1.6 });
         }
       }
       ctx.restore();
@@ -1214,20 +1496,20 @@
       ctx.moveTo(x0 + len, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - len);
       ctx.stroke();
 
-      const text = `${e.emoji}  ${e.label}  ${Math.round(state.scores[state.label] * 100)}%`;
-      ctx.font = `600 ${15 * k}px system-ui, sans-serif`;
+      const text = `${e.label}  ${Math.round(state.scores[state.label] * 100)}%`;
+      ctx.font = `600 ${15 * k}px Inter, system-ui, sans-serif`;
       const tw = ctx.measureText(text).width;
       const bw = tw + 24 * k, bh = 30 * k;
       let bx = clamp(x0, 6, W - bw - 6), by = y0 - bh - 8 * k;
       if (by < 6) by = y0 + 8 * k;
-      ctx.fillStyle = "rgba(8,10,14,.82)"; roundRect(ctx, bx, by, bw, bh, 9 * k); ctx.fill();
+      ctx.fillStyle = "rgba(11,13,16,.85)"; roundRect(ctx, bx, by, bw, bh, 9 * k); ctx.fill();
       ctx.strokeStyle = e.color; ctx.lineWidth = 1.2 * k; ctx.stroke();
       ctx.fillStyle = "#f3f4f6"; ctx.textBaseline = "middle";
       ctx.fillText(text, bx + 12 * k, by + bh / 2 + 1);
 
       if (microFlash && performance.now() < microFlash.until) {
-        const mt = `⚡ micro-expression · ${EMO[microFlash.key].label}`;
-        ctx.font = `600 ${12 * k}px system-ui, sans-serif`;
+        const mt = `Micro-expression · ${EMO[microFlash.key].label}`;
+        ctx.font = `600 ${12 * k}px Inter, system-ui, sans-serif`;
         const mw = ctx.measureText(mt).width + 18 * k, mh = 24 * k;
         const my = Math.min(y1 + 8 * k, H - mh - 6);
         ctx.fillStyle = "rgba(8,10,14,.88)"; roundRect(ctx, bx, my, mw, mh, 8 * k); ctx.fill();
@@ -1247,39 +1529,41 @@
 
       // soft quadrant tint
       const g = c.createRadialGradient(cx, cy, 0, cx, cy, r * 1.2);
-      g.addColorStop(0, "rgba(56,189,248,.07)"); g.addColorStop(1, "rgba(56,189,248,0)");
+      g.addColorStop(0, "rgba(91,157,255,.07)"); g.addColorStop(1, "rgba(91,157,255,0)");
       c.fillStyle = g; c.fillRect(0, 0, w, h);
 
-      c.strokeStyle = "#232a38"; c.lineWidth = 1;
+      c.strokeStyle = "#252a33"; c.lineWidth = 1;
       for (const sc of [0.33, 0.66, 1]) { c.beginPath(); c.arc(cx, cy, r * sc, 0, Math.PI * 2); c.stroke(); }
       c.beginPath();
       c.moveTo(cx - r - 10, cy); c.lineTo(cx + r + 10, cy);
       c.moveTo(cx, cy - r - 10); c.lineTo(cx, cy + r + 10);
       c.stroke();
 
-      c.font = "600 10px system-ui, sans-serif"; c.fillStyle = "#566074";
+      c.font = "600 10px Inter, system-ui, sans-serif"; c.fillStyle = "#7d8693";
       c.textAlign = "center"; c.fillText("HIGH AROUSAL", cx, 12); c.fillText("LOW AROUSAL", cx, h - 4);
       c.textAlign = "left"; c.fillText("UNPLEASANT", 4, cy - 6);
       c.textAlign = "right"; c.fillText("PLEASANT", w - 4, cy - 6);
 
       // emotion anchors
-      c.font = "13px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "500 11px Inter, system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
       for (const e of EMOTIONS) {
         if (e.key === "neutral") continue;
-        c.globalAlpha = 0.5 + 0.5 * smoothed[e.key];
-        c.fillText(e.emoji, cx + e.va[0] * r, cy - e.va[1] * r);
+        const ax = cx + e.va[0] * r, ay = cy - e.va[1] * r;
+        c.globalAlpha = 0.45 + 0.55 * smoothed[e.key];
+        c.fillStyle = e.color; c.beginPath(); c.arc(ax, ay, 3.5, 0, Math.PI * 2); c.fill();
+        c.fillText(e.label, ax, ay + (e.va[1] > 0.6 ? 12 : -11));
       }
       c.globalAlpha = 1;
 
       trail.push({ v, a }); if (trail.length > 30) trail.shift();
       for (let i = 0; i < trail.length; i++) {
-        c.fillStyle = `rgba(94,234,212,${((i + 1) / trail.length) * 0.4})`;
+        c.fillStyle = `rgba(91,157,255,${((i + 1) / trail.length) * 0.4})`;
         c.beginPath(); c.arc(cx + trail[i].v * r, cy - trail[i].a * r, 3, 0, Math.PI * 2); c.fill();
       }
       const col = EMO[currentLabel].color;
       c.shadowColor = col; c.shadowBlur = 14; c.fillStyle = col;
       c.beginPath(); c.arc(cx + v * r, cy - a * r, 6.5, 0, Math.PI * 2); c.fill();
-      c.shadowBlur = 0; c.strokeStyle = "#07090d"; c.lineWidth = 2; c.stroke();
+      c.shadowBlur = 0; c.strokeStyle = "#0b0d10"; c.lineWidth = 2; c.stroke();
       c.textBaseline = "alphabetic";
     }
 
@@ -1287,14 +1571,15 @@
       const { ctx: c, w, h } = gazeS;
       c.clearRect(0, 0, w, h);
       const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 6;
-      c.strokeStyle = "#2c3547"; c.lineWidth = 1;
+      if (r <= 0) return; // hidden view
+      c.strokeStyle = "#343a45"; c.lineWidth = 1;
       c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
       c.beginPath(); c.arc(cx, cy, r / 2, 0, Math.PI * 2); c.stroke();
       c.beginPath(); c.moveTo(cx - r, cy); c.lineTo(cx + r, cy); c.moveTo(cx, cy - r); c.lineTo(cx, cy + r); c.stroke();
       if (!active) return;
       // dot moves the way the eyes move on the (mirrored) screen: user's left = screen left
       const sx = settings.mirror ? -gz.x : gz.x;
-      c.fillStyle = "#38bdf8"; c.shadowColor = "#38bdf8"; c.shadowBlur = 10;
+      c.fillStyle = "#5b9dff"; c.shadowColor = "#5b9dff"; c.shadowBlur = 10;
       c.beginPath(); c.arc(cx + sx * r * 0.85, cy - gz.y * r * 0.85, 5, 0, Math.PI * 2); c.fill();
       c.shadowBlur = 0;
     }
@@ -1310,15 +1595,15 @@
       c.font = "10px ui-monospace, monospace"; c.textBaseline = "middle"; c.textAlign = "right";
       c.lineWidth = 1;
       for (const v of [1, 0, -1]) {
-        c.strokeStyle = v === 0 ? "#2c3547" : "#1a202b";
+        c.strokeStyle = v === 0 ? "#343a45" : "#1e232b";
         c.beginPath(); c.moveTo(padL, Y(v)); c.lineTo(w - padR, Y(v)); c.stroke();
-        c.fillStyle = "#566074"; c.fillText(v > 0 ? "+1" : v < 0 ? "−1" : "0", padL - 6, Y(v));
+        c.fillStyle = "#7d8693"; c.fillText(v > 0 ? "+1" : v < 0 ? "−1" : "0", padL - 6, Y(v));
       }
       c.textAlign = "center"; c.textBaseline = "alphabetic";
       for (let s = 0; s <= 60; s += 15) {
         const x = padL + (1 - s / 60) * pw;
-        c.strokeStyle = "#151a24"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
-        c.fillStyle = "#566074"; c.fillText(s === 0 ? "now" : `−${s}s`, x, h - 3);
+        c.strokeStyle = "#181c22"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
+        c.fillStyle = "#7d8693"; c.fillText(s === 0 ? "now" : `−${s}s`, x, h - 3);
       }
 
       // dominant-emotion strip
@@ -1350,13 +1635,13 @@
           // gentle fill toward zero line for the primary series
           c.lineTo(lastX, Y(0)); c.lineTo(firstX, Y(0)); c.closePath();
           const grad = c.createLinearGradient(0, padT, 0, padT + ph);
-          grad.addColorStop(0, "rgba(94,234,212,.22)"); grad.addColorStop(0.5, "rgba(94,234,212,0)"); grad.addColorStop(1, "rgba(94,234,212,.12)");
+          grad.addColorStop(0, "rgba(91,157,255,.22)"); grad.addColorStop(0.5, "rgba(91,157,255,0)"); grad.addColorStop(1, "rgba(91,157,255,.12)");
           c.fillStyle = grad; c.fill();
         }
         c.restore();
       };
-      series("v", "#5eead4", [], true);
-      series("a", "#fbbf24", [5, 4], false);
+      series("v", "#5b9dff", [], true);
+      series("a", "#e8a93a", [5, 4], false);
       for (const ev of microEvents) {
         const x = X(ev.t); if (x < padL) continue;
         c.fillStyle = EMO[ev.key].color;
@@ -1449,7 +1734,7 @@
       microList.innerHTML = microEvents.slice(0, 12).map((ev) => {
         const e = EMO[ev.key];
         const ago = Math.round((now - ev.t) / 1000);
-        return `<div class="micro-item" style="--c:${e.color}"><span>${e.emoji}</span><span>${e.label} <span class="m">${Math.round(ev.peak * 100)}% · ${Math.round(ev.dur)} ms</span></span><span class="m">${ago < 60 ? ago + "s" : Math.floor(ago / 60) + "m"} ago</span></div>`;
+        return `<div class="micro-item" style="--c:${e.color}"><span></span><span>${e.label} <span class="m">${Math.round(ev.peak * 100)}% · ${Math.round(ev.dur)} ms</span></span><span class="m">${ago < 60 ? ago + "s" : Math.floor(ago / 60) + "m"} ago</span></div>`;
       }).join("");
     }
 
@@ -1459,20 +1744,20 @@
     function buildInsights(now, haveFace) {
       const out = [];
       const add = (icon, text, tone = "", wide = false) => out.push({ icon, text, tone, wide });
-      if (!haveFace) { add("👀", "No face in view — look at the camera and the readings will pick up again.", "warn", true); return out; }
+      if (!haveFace) { add("eye", "No face in view — look at the camera and the readings will pick up again.", "warn", true); return out; }
       const d = latest;
 
-      if (!calibrated) add("🎚️", "Not calibrated yet. A resting face can read as slightly sad or angry, so relax your face and press Calibrate (C) for more trustworthy numbers.", "warn", true);
+      if (!calibrated) add("sliders", "Not calibrated yet. A resting face can read as slightly sad or angry, so relax your face and press Calibrate (C) for more trustworthy numbers.", "warn", true);
 
       // --- expression now + recent history ---
       const e = EMO[d.label], p = pctf(d.scores[d.label]);
-      add(e.emoji, d.label === "neutral" ? "Your face looks relaxed and neutral right now." : `You look ${e.label.toLowerCase()} right now (${p}% intensity).`);
+      add("face", d.label === "neutral" ? "Your face looks relaxed and neutral right now." : `You look ${e.label.toLowerCase()} right now (${p}% intensity).`);
       const w30 = tl.filter((q) => q.c && now - q.t <= 30000);
       if (w30.length >= 100) {
         const counts = {}; for (const q of w30) counts[q.c] = (counts[q.c] || 0) + 1;
         const parts = Object.entries(counts).map(([k, n]) => [k, n / w30.length]).filter(([, s]) => s >= 0.1).sort((a, b) => b[1] - a[1])
           .map(([k, s]) => `${pctf(s)}% ${EMO[k].label.toLowerCase()}`);
-        add("📊", `Over the last 30 seconds: ${parts.join(", ")}.`);
+        add("chart", `Over the last 30 seconds: ${parts.join(", ")}.`);
       }
 
       // --- overall mood (valence / arousal averaged over 15 s) ---
@@ -1481,57 +1766,106 @@
         const v = w15.reduce((x, q) => x + q.v, 0) / w15.length, a = w15.reduce((x, q) => x + q.a, 0) / w15.length;
         const vw = v > 0.15 ? "pleasant" : v < -0.15 ? "unpleasant" : "emotionally flat";
         const aw = a > 0.15 ? "energised or alert" : a < -0.15 ? "calm or low-energy" : "at an even energy level";
-        add("🧭", `Your overall mood signal reads ${vw} and ${aw}.`);
+        add("compass", `Your overall mood signal reads ${vw} and ${aw}.`);
       }
 
       // --- attention ---
       const f = attStats.focus;
       if (f != null) {
-        if (f >= 70) add("🎯", `Focus is high (${Math.round(f)}/100): you're facing the screen and looking at it.`, "good");
-        else if (f >= 40) add("🎯", `Focus is moderate (${Math.round(f)}/100): your attention is drifting between the screen and elsewhere.`, "warn");
-        else add("🎯", `Focus is low (${Math.round(f)}/100): you've been looking away, or your eyes have been closed, for much of the last 30 seconds.`, "bad");
+        if (f >= 70) add("target", `Focus is high (${Math.round(f)}/100): you're facing the screen and looking at it.`, "good");
+        else if (f >= 40) add("target", `Focus is moderate (${Math.round(f)}/100): your attention is drifting between the screen and elsewhere.`, "warn");
+        else add("target", `Focus is low (${Math.round(f)}/100): you've been looking away, or your eyes have been closed, for much of the last 30 seconds.`, "bad");
       }
 
       // --- alertness + blinking ---
       const per = attStats.perclos != null ? attStats.perclos.toFixed(1) : null;
-      if (attStats.label === "Alert") add("☀️", `Your eyes look alert: normal blinking and little eye closure (${per}% of the time).`, "good");
-      else if (attStats.label === "Tired") add("🥱", `Signs of tiredness: your eyes are closing more than usual (${per}% of the time) or your blinks are slow.`, "warn");
-      else if (attStats.label === "Drowsy") add("😴", `Strong signs of drowsiness (eyes closed ${per}% of the time, or very slow blinks). A break might help.`, "bad");
+      if (attStats.label === "Alert") add("eye", `Your eyes look alert: normal blinking and little eye closure (${per}% of the time).`, "good");
+      else if (attStats.label === "Tired") add("eye", `Signs of tiredness: your eyes are closing more than usual (${per}% of the time) or your blinks are slow.`, "warn");
+      else if (attStats.label === "Drowsy") add("eye", `Strong signs of drowsiness (eyes closed ${per}% of the time, or very slow blinks). A break might help.`, "bad");
       const bpm = d.blink.bpm;
       if (bpm != null) {
-        if (bpm < 8) add("👁️", `Blink rate is low (${bpm}/min). People blink less when concentrating hard or staring at a screen; at rest it's typically around 15–20 per minute.`, "warn");
-        else if (bpm > 25) add("👁️", `Blink rate is high (${bpm}/min). That can go with tiredness, dry eyes, stress or bright light.`, "warn");
-        else add("👁️", `Blink rate is ${bpm}/min, which is in the normal range.`, "good");
+        if (bpm < 8) add("eye", `Blink rate is low (${bpm}/min). People blink less when concentrating hard or staring at a screen; at rest it's typically around 15–20 per minute.`, "warn");
+        else if (bpm > 25) add("eye", `Blink rate is high (${bpm}/min). That can go with tiredness, dry eyes, stress or bright light.`, "warn");
+        else add("eye", `Blink rate is ${bpm}/min, which is in the normal range.`, "good");
       }
 
       // --- face asymmetry ---
-      if (d.asym.pct > 45) add("😏", `One side of your face is moving more than the other (${d.asym.label.toLowerCase()}), the typical look of a smirk or a raised eyebrow.`);
+      if (d.asym.pct > 45) add("face", `One side of your face is moving more than the other (${d.asym.label.toLowerCase()}), the typical look of a smirk or a raised eyebrow.`);
 
       // --- head pose ---
       const pose = [];
       if (Math.abs(d.yaw) > 20) pose.push(`turned about ${Math.round(Math.abs(d.yaw))}° to your ${d.yaw > 0 ? "left" : "right"}`);
       if (Math.abs(d.pitch) > 20) pose.push(`tilted ${d.pitch > 0 ? "up" : "down"} about ${Math.round(Math.abs(d.pitch))}°`);
       if (Math.abs(d.roll) > 15) pose.push(`leaning to your ${d.roll > 0 ? "left" : "right"}`);
-      if (pose.length) add("🧍", `Your head is ${pose.join(" and ")}${d.gate < 1 ? ", so expression readings are less reliable right now." : "."}`, d.gate < 1 ? "warn" : "");
+      if (pose.length) add("head", `Your head is ${pose.join(" and ")}${d.gate < 1 ? ", so expression readings are less reliable right now." : "."}`, d.gate < 1 ? "warn" : "");
 
       // --- micro-expressions ---
       const recent = microEvents.filter((m) => now - m.t <= 300000);
       if (recent.length) {
         const m = recent[0], ago = Math.round((now - m.t) / 1000);
-        add("⚡", `${recent.length} micro-expression${recent.length > 1 ? "s" : ""} in the last 5 minutes. The latest was a split-second flash of ${EMO[m.key].label.toLowerCase()} ${ago}s ago. These are quick flickers, not necessarily what you feel.`, "", true);
+        add("bolt", `${recent.length} micro-expression${recent.length > 1 ? "s" : ""} in the last 5 minutes. The latest was a split-second flash of ${EMO[m.key].label.toLowerCase()} ${ago}s ago. These are quick flickers, not necessarily what you feel.`, "", true);
       }
       return out;
     }
+    const ICON_PATHS = {
+      eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+      sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+      chart: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
+      compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+      target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+      face: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.9 1.2 2 1.8 3.5 1.8s2.6-.6 3.5-1.8M9 9.5h.01M15 9.5h.01"/>',
+      head: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>',
+      bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    };
+    const icon = (n) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[n] || ICON_PATHS.face}</svg>`;
     function renderInsights(now, haveFace) {
       const items = buildInsights(now, haveFace);
-      insightsEl.innerHTML = items.map((i) => `<li class="${i.tone} ${i.wide ? "wide" : ""}"><span>${i.icon}</span><span>${i.text}</span></li>`).join("");
+      insightsEl.innerHTML = items.map((i) => `<li class="${i.tone} ${i.wide ? "wide" : ""}"><span>${icon(i.icon)}</span><span>${i.text}</span></li>`).join("");
+    }
+
+    /* ---- Signal quality strip: can the numbers be trusted right now? ---- */
+    const qEls = Object.fromEntries(["Face", "Light", "Head", "Neutral", "Speed"].map((k) => [k, $("q" + k)]));
+    function setQ(k, s, text) { const q = qEls[k]; if (q.dataset.s !== s) q.dataset.s = s; const b = q.querySelector("b"); if (b.textContent !== text) b.textContent = text; }
+    const lightC = document.createElement("canvas"); lightC.width = 32; lightC.height = 18;
+    const lightX = lightC.getContext("2d", { willReadFrequently: true });
+    let fpsNow = 0;
+    const profPv = $("profPreview");
+    $("profCalBtn").addEventListener("click", () => startCalibration());
+    function checkLighting() {
+      if (video.readyState < 2) return;
+      lightX.drawImage(video, 0, 0, 32, 18);
+      const px = lightX.getImageData(0, 0, 32, 18).data;
+      let sum = 0, left = 0, right = 0;
+      for (let i = 0, n = 0; i < px.length; i += 4, n++) {
+        const y = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+        sum += y; if (n % 32 < 16) left += y; else right += y;
+      }
+      const mean = sum / 576, side = Math.abs(left - right) / 288;
+      if (mean < 55) setQ("Light", "bad", "Too dark");
+      else if (mean > 215) setQ("Light", "warn", "Very bright");
+      else if (side > 45) setQ("Light", "warn", "Uneven");
+      else setQ("Light", "good", "Good");
+    }
+    function updateQuality(haveFace) {
+      if (!landmarker) return;
+      setQ("Face", haveFace ? "good" : "warn", haveFace ? "Detected" : "Not in view");
+      if (haveFace) {
+        const off = Math.max(Math.abs(latest.yaw), Math.abs(latest.pitch));
+        setQ("Head", off < 15 ? "good" : off < 28 ? "warn" : "bad", off < 15 ? "Facing camera" : "Turned away");
+      } else setQ("Head", "", "--");
+      setQ("Neutral", calib.left > 0 ? "warn" : calibrated ? "good" : "warn", calib.left > 0 ? "Calibrating…" : calibrated ? "Calibrated" : "Not calibrated");
+      if (fpsNow) setQ("Speed", fpsNow >= 20 ? "good" : fpsNow >= 12 ? "warn" : "bad", `${fpsNow} fps`);
     }
 
     let tick = 0;
     setInterval(() => {
       const now = performance.now();
       const haveFace = latest && now - lastFaceAt < 400;
-      if (paused) return;
+      if (tick % 5 === 0) updateQuality(haveFace);
+      if (tick % 20 === 0) checkLighting();
+      if (onboard.open) drawObPreview(haveFace);
+      if (!$("viewProfile").hidden && canvas.width > 1) { profPv.getContext("2d").drawImage(canvas, 0, 0, profPv.width, profPv.height); profPv.dataset.ok = haveFace ? "1" : "0"; }
+      if (paused) { tick++; return; }
       tick++;
       if (tick % 20 === 0 || microDirty) renderMicro();
       updateTeachProgress(now, haveFace);
@@ -1543,7 +1877,7 @@
           while (tl.length && now - tl[0].t > WINDOW_MS + 1000) tl.shift();
           pushAttention(now, null);
         }
-        el.exprCard.style.setProperty("--emo", "#566074");
+        el.exprCard.style.setProperty("--emo", "#7d8693");
         el.name.textContent = "No face";
         el.sub.textContent = "Waiting for face…";
         drawRadar(smoothV, smoothA);
@@ -1647,7 +1981,7 @@
     function toggleRecord() {
       rec.on = !rec.on;
       recBtn.classList.toggle("on", rec.on);
-      recBtn.firstChild.textContent = rec.on ? "■ Stop" : "● Record";
+      recBtn.firstChild.textContent = rec.on ? "Stop" : "Record";
       $("recDot").classList.toggle("on", rec.on);
       if (rec.on) { rec.rows = []; rec.start = performance.now(); exportBtn.disabled = true; }
       else exportBtn.disabled = rec.rows.length === 0;
@@ -1665,6 +1999,8 @@
     addEventListener("keydown", (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "?") { openHelp(); return; }
       if (lab.active) return; // Gaze Lab owns the keyboard while open
       if (calBtn.disabled && pauseBtn.disabled) return; // not ready
       switch (e.key.toLowerCase()) {
@@ -1790,7 +2126,7 @@
       const bar = glHead.querySelector("i");
       bar.style.width = Math.round(clamp(m.score / 1.2) * 100) + "%";
       bar.style.background = m.score < 0.5 ? "var(--good)" : m.score < 1 ? "var(--warn)" : "var(--bad)";
-      $("glHeadTxt").textContent = m.score < 0.5 ? "Head steady ✓" : m.score < 1 ? "Drifting: hold still" : "Too much movement: go back to your starting position";
+      $("glHeadTxt").textContent = m.score < 0.5 ? "Head steady" : m.score < 1 ? "Drifting: hold still" : "Too much movement: go back to your starting position";
     }
     function labFrame(lm, d, now) {
       if (screens.stage.classList.contains("on") && !glStage.classList.contains("noprev") && canvas.width > 0) {
@@ -2028,9 +2364,15 @@
     /* ---------- setup screen ---------- */
     function updateSetup() {
       $("glCount").textContent = `${lab.stimuli.length} item${lab.stimuli.length === 1 ? "" : "s"}`;
-      $("glThumbs").innerHTML = lab.stimuli.map((s) => `<div class="gl-thumb">${s.kind === "video" ? `<video src="${s.url}#t=0.1" muted preload="metadata"></video>` : `<img src="${s.url}" alt="">`}<span>${s.kind === "video" ? "▶ " + mmss(s.durMs) + " · " : ""}${esc(s.name)}</span><button data-rm="${s.id}" title="Remove">✕</button></div>`).join("");
-      $("glEmoTip").textContent = calibrated ? "" : "Tip: for emotion reactions, close this and press Calibrate neutral on the main screen first (and teach your expressions if you can). It makes the readings much more reliable.";
+      $("glThumbs").innerHTML = lab.stimuli.map((s) => `<div class="gl-thumb">${s.kind === "video" ? `<video src="${s.url}#t=0.1" muted preload="metadata"></video>` : `<img src="${s.url}" alt="">`}<span>${s.kind === "video" ? "Video " + mmss(s.durMs) + " · " : ""}${esc(s.name)}</span><button data-rm="${s.id}" title="Remove" aria-label="Remove ${esc(s.name)}">✕</button></div>`).join("");
+      $("glEmoTip").textContent = calibrated ? "" : "Tip: for emotion reactions, go to the Live monitor and press Calibrate neutral first (and teach your expressions under Calibration & profile if you can). It makes the readings much more reliable.";
       $("glStart").disabled = !lab.stimuli.length;
+      const stepDone = [!!lab.stimuli.length, !!lab.stimuli.length, !!lab.model];
+      const firstOpen = stepDone.indexOf(false);
+      ["stStim", "stSet", "stCal"].forEach((id, i) => {
+        const li = $(id); li.classList.toggle("done", stepDone[i]);
+        if (i === (firstOpen < 0 ? 2 : firstOpen)) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      });
       $("glLast").hidden = !lab.ran.length;
       const m = lab.model, badge = $("glCalBadge");
       if (m) {
@@ -2082,10 +2424,27 @@
       const i = lab.stimuli.findIndex((s) => s.id === id);
       if (i >= 0) { URL.revokeObjectURL(lab.stimuli[i].url); lab.stimuli.splice(i, 1); updateSetup(); }
     });
-    $("labOpen").addEventListener("click", () => { glRoot.classList.add("open"); lab.active = true; showScreen("setup"); updateSetup(); });
-    function closeLab() { if (lab.running) lab.abort = true; glRoot.classList.remove("open"); lab.active = false; exitFs(); }
-    $("glClose").addEventListener("click", closeLab);
-    $("glClose2").addEventListener("click", closeLab);
+    const navBtns = { live: $("navLive"), lab: $("labOpen"), profile: $("navProfile") };
+    function setNav(k) { for (const n in navBtns) { if (n === k) navBtns[n].setAttribute("aria-current", "page"); else navBtns[n].removeAttribute("aria-current"); } }
+    function showView(k) {
+      if (k !== "lab" && glRoot.classList.contains("open")) closeLab(false);
+      $("viewLive").hidden = k !== "live"; $("viewProfile").hidden = k !== "profile";
+      setNav(k);
+    }
+    navBtns.live.addEventListener("click", () => showView("live"));
+    navBtns.profile.addEventListener("click", () => showView("profile"));
+    $("labOpen").addEventListener("click", () => {
+      if (glRoot.classList.contains("open")) return;
+      glRoot.classList.add("open"); lab.active = true; setNav("lab");
+      if (lab.ran.length && !lab.running) showResults(); else { showScreen("setup"); updateSetup(); }
+      glRoot.scrollTop = 0;
+    });
+    function closeLab(toLive = true) {
+      if (lab.running) lab.abort = true; glRoot.classList.remove("open"); lab.active = false; exitFs();
+      if (toLive) showView("live");
+    }
+    $("glClose").addEventListener("click", () => closeLab());
+    $("glClose2").addEventListener("click", () => closeLab());
     $("glStart").addEventListener("click", runStudy);
     $("glBack").addEventListener("click", () => { showScreen("setup"); updateSetup(); });
     $("glLast").addEventListener("click", showResults);
@@ -2187,14 +2546,14 @@
       if (view.aoi) {
         c.lineWidth = 2 * k; c.font = `600 ${12 * k}px system-ui, sans-serif`; c.textAlign = "left"; c.textBaseline = "top";
         st.aois.forEach((a) => {
-          c.strokeStyle = "#5eead4"; c.setLineDash([6 * k, 4 * k]); c.strokeRect(a.x * W, a.y * H, a.w * W, a.h * H); c.setLineDash([]);
+          c.strokeStyle = "#a9cbff"; c.setLineDash([6 * k, 4 * k]); c.strokeRect(a.x * W, a.y * H, a.w * W, a.h * H); c.setLineDash([]);
           const tw = c.measureText(a.name).width + 10 * k;
-          c.fillStyle = "rgba(8,10,14,.85)"; c.fillRect(a.x * W, a.y * H, tw, 18 * k);
-          c.fillStyle = "#5eead4"; c.fillText(a.name, a.x * W + 5 * k, a.y * H + 3 * k);
+          c.fillStyle = "rgba(11,13,16,.88)"; c.fillRect(a.x * W, a.y * H, tw, 18 * k);
+          c.fillStyle = "#a9cbff"; c.fillText(a.name, a.x * W + 5 * k, a.y * H + 3 * k);
         });
         if (live && view.drag) {
           const d = view.drag, x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1);
-          c.strokeStyle = "#fbbf24"; c.setLineDash([4 * k, 3 * k]); c.strokeRect(x * W, y * H, Math.abs(d.x1 - d.x0) * W, Math.abs(d.y1 - d.y0) * H); c.setLineDash([]);
+          c.strokeStyle = "#e8a93a"; c.setLineDash([4 * k, 3 * k]); c.strokeRect(x * W, y * H, Math.abs(d.x1 - d.x0) * W, Math.abs(d.y1 - d.y0) * H); c.setLineDash([]);
         }
       }
     }
@@ -2232,8 +2591,8 @@
       const rx = reaction(st);
       if (rx) {
         li.push(`<li>Attention: looking at the stimulus <b>${Math.round(rx.attend * 100)}%</b> of the time; average engagement <b>${Math.round(rx.meanEng * 100)}%</b>.</li>`);
-        if (rx.topDom) li.push(`<li>Most frequent expression: ${EMO[rx.topDom[0]].emoji} <b>${EMO[rx.topDom[0]].label}</b> (${Math.round(rx.topDom[1] * 100)}% of the time, neutral excluded).</li>`);
-        if (rx.peaks.length) { const top = rx.peaks.reduce((a, b) => (b.inten > a.inten ? b : a)); li.push(`<li>Strongest reaction: ${EMO[top.key].emoji} <b>${EMO[top.key].label}</b> at <b>${mmss(top.t)}</b> (${Math.round(top.inten * 100)}%).</li>`); }
+        if (rx.topDom) li.push(`<li>Most frequent expression: ${emoDot(EMO[rx.topDom[0]])} <b>${EMO[rx.topDom[0]].label}</b> (${Math.round(rx.topDom[1] * 100)}% of the time, neutral excluded).</li>`);
+        if (rx.peaks.length) { const top = rx.peaks.reduce((a, b) => (b.inten > a.inten ? b : a)); li.push(`<li>Strongest reaction: ${emoDot(EMO[top.key])} <b>${EMO[top.key].label}</b> at <b>${mmss(top.t)}</b> (${Math.round(top.inten * 100)}%).</li>`); }
         if (st.micro?.length) li.push(`<li>${st.micro.length} micro-expression${st.micro.length === 1 ? "" : "s"} flagged.</li>`);
       } else li.push(`<li>Too little face data to build a reaction timeline.</li>`);
       if (m.quality === "poor") li.push(`<li style="color:var(--warn)">Calibration accuracy was poor, so the map is only indicative. Recalibrate with steadier head position and better lighting.</li>`);
@@ -2290,7 +2649,7 @@
       lab.sel = i; const st = cur(), isVid = st.kind === "video";
       resVid.pause();
       view.from = 0; view.to = st.meta.dur / 1000; view.spread = Math.round(st.meta.spread * 2) / 2; view.follow = false; view.t = 0;
-      $("glTabs").innerHTML = lab.ran.map((s, j) => `<button class="tog" data-i="${j}" aria-pressed="${j === i}">${j + 1}. ${s.kind === "video" ? "▶ " : ""}${esc(s.name)}</button>`).join("");
+      $("glTabs").innerHTML = lab.ran.map((s, j) => `<button data-i="${j}" aria-pressed="${j === i}">${j + 1}. ${esc(s.name)}</button>`).join("");
       $("glResSub").textContent = `${lab.ran.length} item${lab.ran.length === 1 ? "" : "s"} · ${isVid ? "video" : "image"}, ${mmss(st.meta.dur)}`;
       $("glTransport").hidden = !isVid;
       if (isVid) { if (resVid.dataset.id !== String(st.id)) { resVid.dataset.id = st.id; resVid.src = st.url; } else resVid.currentTime = 0; }
@@ -2372,20 +2731,20 @@
       c.font = "10px ui-monospace, monospace"; c.textBaseline = "alphabetic"; c.textAlign = "center"; c.lineWidth = 1;
       for (let i = 0; i <= 8; i++) {
         const t = (dur / 8) * i, x = X(t);
-        c.strokeStyle = "#1a202b"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
-        c.fillStyle = "#566074"; c.fillText(mmss(t), clamp(x, 14, w - 14), h - 4);
+        c.strokeStyle = "#1e232b"; c.beginPath(); c.moveTo(x, padT); c.lineTo(x, padT + ph); c.stroke();
+        c.fillStyle = "#7d8693"; c.fillText(mmss(t), clamp(x, 14, w - 14), h - 4);
       }
-      c.strokeStyle = "#2c3547"; c.beginPath(); c.moveTo(padL, padT + ph); c.lineTo(w - padR, padT + ph); c.stroke();
+      c.strokeStyle = "#343a45"; c.beginPath(); c.moveTo(padL, padT + ph); c.lineTo(w - padR, padT + ph); c.stroke();
       const rx = reaction(st);
-      if (!rx) { c.fillStyle = "#566074"; c.fillText("Not enough face data to build a reaction timeline.", w / 2, h / 2); return; }
+      if (!rx) { c.fillStyle = "#9aa3af"; c.fillText("Not enough face data to build a reaction timeline.", w / 2, h / 2); return; }
       const e = st.emo;
-      if (view.from > 0 || view.to < dur / 1000 - 0.05) { c.fillStyle = "rgba(94,234,212,.08)"; c.fillRect(X(view.from * 1000), padT, X(view.to * 1000) - X(view.from * 1000), ph); }
+      if (view.from > 0 || view.to < dur / 1000 - 0.05) { c.fillStyle = "rgba(91,157,255,.08)"; c.fillRect(X(view.from * 1000), padT, X(view.to * 1000) - X(view.from * 1000), ph); }
       for (let i = 0; i < e.length; i++) {
         const p = e[i], x0 = X(p.t), x1 = Math.max(x0 + 1, X(e[i + 1] ? e[i + 1].t : p.t + 100));
         if (!p.face) { c.fillStyle = "#394252"; c.fillRect(x0, padT + ph + 3, x1 - x0, 4); continue; }
-        if (!p.on) { c.fillStyle = "rgba(251,191,36,.75)"; c.fillRect(x0, padT + ph + 3, x1 - x0, 4); }
+        if (!p.on) { c.fillStyle = "rgba(232,169,58,.8)"; c.fillRect(x0, padT + ph + 3, x1 - x0, 4); }
         const k = p.s.indexOf(Math.max(...p.s)), bh = rx.inten[i] * ph;
-        c.globalAlpha = 0.85; c.fillStyle = rx.inten[i] >= 0.12 ? EMO[EMO6[k]].color : "#475268";
+        c.globalAlpha = 0.85; c.fillStyle = rx.inten[i] >= 0.12 ? EMO[EMO6[k]].color : "#454c59";
         c.fillRect(x0, padT + ph - bh, x1 - x0, bh); c.globalAlpha = 1;
       }
       c.setLineDash([4, 4]); c.strokeStyle = "rgba(255,255,255,.25)";
@@ -2458,7 +2817,7 @@
       if (!rx.peaks.length) { box.innerHTML = `<p class="gl-sub small">No standout reactions: expression stayed under the detection threshold (${Math.round(rx.thr * 100)}%).</p>`; return; }
       box.innerHTML = rx.peaks.map((pk, i) => {
         const em = EMO[pk.key];
-        return `<div class="gl-moment" data-t="${Math.round(pk.t)}" style="--c:${em.color}">${pk.thumb ? `<img src="${pk.thumb}" alt="">` : `<div class="ph"></div>`}<div><b>${i + 1}. ${mmss(pk.t)}</b> ${em.emoji} ${em.label} ${Math.round(pk.inten * 100)}%<br>engagement ${Math.round(pk.eng * 100)}%</div></div>`;
+        return `<div class="gl-moment" data-t="${Math.round(pk.t)}" style="--c:${em.color}">${pk.thumb ? `<img src="${pk.thumb}" alt="">` : `<div class="ph"></div>`}<div><b>${i + 1}. ${mmss(pk.t)}</b> ${emoDot(em)} ${em.label} ${Math.round(pk.inten * 100)}%<br>engagement ${Math.round(pk.eng * 100)}%</div></div>`;
       }).join("");
     }
     $("glMoments").addEventListener("click", (e) => {
@@ -2492,6 +2851,76 @@
       }
       download(new Blob([rows.join("\n")], { type: "text/csv" }), `reactions-${stamp()}.csv`);
     });
+
+    /* ------------------------------------------------------------------ *
+     * Onboarding (first run) + help
+     *  Step 1 welcome + consent (the camera only starts after this), step 2 camera check,
+     *  step 3 neutral calibration. Re-runnable from Help. Remembered in localStorage.
+     * ------------------------------------------------------------------ */
+    const OB_KEY = "reactlab.onboarded.v1";
+    const onboard = $("onboard"), helpDlg = $("helpDlg");
+    const ob = { step: 1, camReady: false, calDone: false };
+    let releaseGate;
+    const onboardGate = new Promise((r) => (releaseGate = r));
+    const obPv = $("obPreview"), obPvCtx = obPv.getContext("2d");
+    const seenOnboarding = (() => { try { return localStorage.getItem(OB_KEY) === "1"; } catch { return false; } })();
+
+    function obRender() {
+      for (let i = 1; i <= 3; i++) $("obP" + i).hidden = ob.step !== i;
+      $("obPoints").hidden = $("obAgreeRow").hidden = ob.step !== 1;
+      [...$("obSteps").children].forEach((li, i) => {
+        li.classList.toggle("done", i + 1 < ob.step || (i === 2 && ob.calDone));
+        if (i + 1 === ob.step) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      });
+      $("obBack").hidden = ob.step === 1;
+      const next = $("obNext");
+      if (ob.step === 1) { next.textContent = "Continue to camera check"; next.disabled = !$("obAgree").checked; }
+      else if (ob.step === 2) { next.textContent = "Continue"; next.disabled = !(ob.camReady && latest && performance.now() - lastFaceAt < 1500); }
+      else { next.textContent = ob.calDone ? "Finish" : calib.left > 0 ? "Hold still…" : "Calibrate now"; next.disabled = calib.left > 0 || !ob.camReady; }
+    }
+    function finishOnboarding() {
+      try { localStorage.setItem(OB_KEY, "1"); } catch {}
+      releaseGate();
+      if (onboard.open) onboard.close();
+    }
+    function openOnboarding(step = 1) {
+      ob.step = step; ob.calDone = calibrated;
+      $("obAgree").checked = seenOnboarding || step > 1;
+      obRender();
+      if (!onboard.open) onboard.showModal();
+    }
+    $("obAgree").addEventListener("change", obRender);
+    $("obBack").addEventListener("click", () => { ob.step = Math.max(1, ob.step - 1); obRender(); });
+    $("obSkip").addEventListener("click", finishOnboarding);
+    onboard.addEventListener("cancel", (e) => { e.preventDefault(); finishOnboarding(); });
+    $("obNext").addEventListener("click", () => {
+      if (ob.step === 1) { releaseGate(); ob.step = 2; }
+      else if (ob.step === 2) ob.step = 3;
+      else if (!ob.calDone) { startCalibration(); $("obCalStatus").textContent = "Hold still and keep a relaxed face…"; }
+      else return finishOnboarding();
+      obRender();
+    });
+    function drawObPreview(haveFace) {
+      if (ob.step === 1) return;
+      if (canvas.width > 1) obPvCtx.drawImage(canvas, 0, 0, obPv.width, obPv.height);
+      obPv.dataset.ok = haveFace ? "1" : "0";
+      if (ob.step === 2 && ob.camReady) {
+        $("obCamStatus").textContent = haveFace ? "Face detected. You're good to go." : "Camera is on. Move so your face is in view.";
+        obRender();
+      }
+      if (ob.step === 3 && calib.left > 0) obRender();
+    }
+    function obCameraReady() { ob.camReady = true; if (onboard.open) obRender(); }
+    function obCameraError(err) { if (onboard.open) { $("obCamStatus").textContent = "The camera could not start: " + (err?.message || err) + ". Close this panel to see details."; } }
+    function obCalibrated() {
+      ob.calDone = true;
+      if (onboard.open) { $("obCalStatus").textContent = "Neutral face calibrated. You're all set."; obRender(); }
+    }
+    function openHelp() { if (!helpDlg.open) helpDlg.showModal(); }
+    $("navHelp").addEventListener("click", openHelp);
+    $("helpClose").addEventListener("click", () => helpDlg.close());
+    $("helpTour").addEventListener("click", () => { helpDlg.close(); openOnboarding(ob.camReady ? 2 : 1); });
+    if (seenOnboarding) releaseGate(); else openOnboarding(1);
 
     /* ------------------------------------------------------------------ *
      * Boot + render loop
@@ -2528,7 +2957,7 @@
 
       frames++;
       if (now - lastFps >= 1000) {
-        $("fpsTag").textContent = `${frames} FPS`;
+        $("fpsTag").textContent = `${frames} FPS`; fpsNow = frames;
         $("latTag").textContent = `${latEma.toFixed(1)} ms`;
         frames = 0; lastFps = now;
       }
@@ -2560,6 +2989,8 @@
         landmarker = await createLandmarker(vision);
         drawingUtils = new DrawingUtils(ctx);
 
+        setStageMsg("Waiting for you to finish the welcome steps…");
+        await onboardGate;
         setStageMsg("Starting camera…");
         await startCamera();
 
@@ -2567,10 +2998,12 @@
         await loadInitialProfile();
         $("labOpen").disabled = false;
         setStatus("ready", "Ready");
+        obCameraReady();
         setStageMsg("No face detected — look at the camera", "soft");
         loop();
       } catch (err) {
         showError(err);
+        obCameraError(err);
       }
     })();
   </script>

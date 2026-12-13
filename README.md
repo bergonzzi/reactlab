@@ -2,7 +2,7 @@
 
 **Webcam face analytics and a gaze-tracking stimulus lab that run entirely in your browser.**
 
-Reactlab uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) to read 478 facial landmarks and 52 blendshapes from your webcam, then turns them into live emotion, attention and head-pose readouts. Its **Gaze Lab** lets you show images or videos (ads, for example), calibrate webcam eye tracking, and get heat maps, fixations, areas-of-interest stats and a reaction timeline, in the style of lab-based ad research.
+Reactlab uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) to read 478 facial landmarks and 52 blendshapes from your webcam, then turns them into live emotion, attention and head-pose readouts. Its **Studies** workspace (the Gaze Lab) lets you show images or videos (ads, for example), calibrate webcam eye tracking, and get heat maps, fixations, areas-of-interest stats and a reaction timeline, in the style of lab-based ad research.
 
 It is a single `index.html` file with no build step, no npm install and no server-side code. **Nothing leaves your machine:** no uploads, no analytics, no CDN calls.
 
@@ -10,7 +10,13 @@ It is a single `index.html` file with no build step, no npm install and no serve
 
 ## Features
 
-### Live dashboard
+### Interface
+- A left rail with three workspaces: **Live monitor**, **Studies** and **Calibration & profile**, plus **Help & shortcuts**
+- First-run setup that covers privacy and consent, a camera check and neutral calibration (the camera only starts after you agree)
+- A signal-quality strip (face, lighting, head position, neutral calibration, frame rate) so you can tell when readings are trustworthy
+- Keyboard accessible, WCAG AA contrast, reduced-motion support, and a layout that works down to phone width
+
+### Live monitor
 - Webcam feed with face-mesh, contour and iris overlay
 - Emotion estimate (happy, sad, angry, surprised, disgusted, fearful, neutral) with a valence/arousal map
 - Head pose (yaw, pitch, roll) and gaze direction
@@ -21,7 +27,7 @@ It is a single `index.html` file with no build step, no npm install and no serve
 - **Teach expressions:** record your own examples of each emotion; they override the built-in formulas and can be saved to `profile.json`
 - Snapshot, and CSV recording/export of the per-frame data
 
-### Gaze Lab
+### Studies (Gaze Lab)
 - Load images and videos as stimuli, set durations, shuffle the order, optional fixation cross
 - 13-point gaze calibration with 4-point validation, a head-steadiness meter and automatic re-checks between items
 - Full-screen study run (Esc aborts)
@@ -49,13 +55,14 @@ Any static file server works, for example `npx serve .` or `php -S localhost:800
 
 ## Usage
 
-1. Sit about an arm's length from the screen, face evenly lit, camera roughly at eye level.
-2. Look at the camera with a relaxed face and press **Calibrate neutral** (or `C`).
-3. Watch the dashboard. Optionally teach your own expressions in the *Teach expressions* panel and **Save profile…**.
-4. Open **🔬 Gaze Lab**, add images or videos, then **Start study**. Keep your head still during calibration; the meter turns red when you move too much.
-5. Review the heat map, gaze plot, AOIs and (for videos) the reaction timeline, and export what you need.
+1. On first run, follow the three setup steps: agree to camera use, check the camera, calibrate your neutral face. You can rerun them from **Help & shortcuts**.
+2. Sit about an arm's length from the screen, face evenly lit, camera roughly at eye level. The signal-quality strip turns amber or red when something needs fixing.
+3. Watch the **Live monitor**. Recalibrate any time with **Calibrate neutral** (or `C`). Overlay layers, camera choice and response speed are under **View**.
+4. Optionally teach your own expressions under **Calibration & profile** and **Save profile…**.
+5. Open **Studies**, add images or videos, then **Start study**. Keep your head still during calibration; the meter turns red when you move too much.
+6. Review the heat map, gaze plot, AOIs and (for videos) the reaction timeline, and export what you need.
 
-### Keyboard shortcuts (dashboard)
+### Keyboard shortcuts (Live monitor)
 
 | Key | Action |
 |---|---|
@@ -65,7 +72,8 @@ Any static file server works, for example `npx serve .` or `php -S localhost:800
 | `R` | Start / stop CSV recording |
 | `M` | Toggle face mesh |
 | `H` | Toggle HUD |
-| `Esc` | Abort a running Gaze Lab study |
+| `Esc` | Abort a running study |
+| `?` | Show help and shortcuts |
 
 ### Taught-expression profile
 
@@ -75,11 +83,12 @@ If a `profile.json` sits next to `index.html` it is loaded automatically at star
 
 ```
 index.html              The whole app (HTML, CSS and the module script inline)
+fonts/                  Inter and JetBrains Mono (latin, variable), self-hosted so there are no CDN calls
 vision_bundle.mjs       MediaPipe Tasks Vision 1.3.0 (unmodified)
 wasm/                   MediaPipe WebAssembly runtime (unmodified)
 face_landmarker.task    MediaPipe Face Landmarker model (unmodified)
 docs/ARCHITECTURE.md    Code map, algorithms, known caveats and roadmap
-licenses/mediapipe/     Apache 2.0 license and NOTICE for the bundled MediaPipe files
+licenses/               MediaPipe (Apache 2.0) and font (SIL OFL 1.1) licenses
 ```
 
 Your own stimuli (`images/`, `videos/`), study output (`results/`, `*.csv`) and `profile.json` are git-ignored, so you can keep them in the same folder while you work.
@@ -100,4 +109,4 @@ Issues and pull requests are welcome. Please keep the app a single self-containe
 
 ## License
 
-Reactlab is released under the [MIT License](LICENSE). The bundled MediaPipe files are © Google LLC under the Apache License 2.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Reactlab is released under the [MIT License](LICENSE). The bundled MediaPipe files are © Google LLC under the Apache License 2.0, and the fonts are under the SIL Open Font License 1.1; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

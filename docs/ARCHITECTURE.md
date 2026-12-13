@@ -10,8 +10,8 @@ A single-file, local-only browser app (`index.html`, about 2,580 lines, no build
 
 It has two parts:
 
-1. **Live dashboard** (main screen): webcam feed with mesh overlay, emotion estimate, valence/arousal map, biometrics, head pose and gaze, attention/drowsiness, micro-expressions, plain-English insights, user-taught expressions with file persistence.
-2. **Gaze Lab** (full-screen overlay opened from the top bar "Lab" button): load images and videos, calibrate gaze, run a study, get heat maps, fixations, AOI stats, and for videos a reaction timeline with reaction moments.
+1. **Live monitor** (main view, `#viewLive`): webcam feed with mesh overlay, emotion estimate, valence/arousal map, biometrics, head pose and gaze, attention/drowsiness, micro-expressions, plain-English insights, user-taught expressions with file persistence.
+2. **Studies / Gaze Lab** (`#gl`, a fixed panel to the right of the navigation rail, opened from the rail's "Studies" item, `#labOpen`): load images and videos, calibrate gaze, run a study, get heat maps, fixations, AOI stats, and for videos a reaction timeline with reaction moments.
 
 ## 2. Files and running it
 
@@ -42,7 +42,7 @@ Sections, in order (search for the header comments):
 |---|---|
 | Helpers | `$`, `clamp`, `surface()` (HiDPI canvas wrapper), `roundRect` |
 | Settings (persisted) | localStorage key `bets.settings.v2`: tess, contours, iris, hud, mirror, smooth (response slider), learned |
-| Emotion model | `EMOTIONS`/`EMO` (label, emoji, colour, valence/arousal anchors), `expressionScores(s)` blendshape heuristics |
+| Emotion model | `EMOTIONS`/`EMO` (label, colour, valence/arousal anchors; the `emoji` field is legacy and no longer rendered), `emoDot(e)` coloured marker, `expressionScores(s)` blendshape heuristics |
 | State | baselines, smoothed scores, blink state, attention buffers |
 | Per-frame analysis | `analyse(categories, landmarks, now, matrix)`, `headPose()`, `detectMicro()`, `updateBlink()`, `gaze()` |
 | Teach expressions | `FEATURES` (41 blendshapes), `learnedScore`, `startTeach/teachFrame/finishTeach`, `profileJson/applyProfile/loadInitialProfile/saveProfile` |
@@ -51,6 +51,9 @@ Sections, in order (search for the header comments):
 | Calibration UI | neutral calibration (C key) |
 | Drawing / Charts / UI ticker (20 Hz) / Actions / Camera | rendering, DOM updates, CSV record/export, `getUserMedia` |
 | **Gaze Lab** | after "Calibration UI"... see section 6 |
+| Signal quality strip | `checkLighting` (1 Hz, 32×18 luma sample), `updateQuality` (4 Hz) feed `#qFace/#qLight/#qHead/#qNeutral/#qSpeed` |
+| Navigation | `showView` / `closeLab` / `setNav` switch between Live monitor, Studies and Calibration & profile (`#viewProfile`) |
+| Onboarding + help | `<dialog id="onboard">` 3 steps; `onboardGate` holds the camera start until consent; remembered in localStorage `reactlab.onboarded.v1`; `<dialog id="helpDlg">` (`?` key) |
 | Boot + render loop | `loop()` calls `labFrame()` when `lab.active`; boot enables the Lab button after `loadInitialProfile()` |
 
 The Gaze Lab block starts at `const LAB_SETTLE…` and has sub-sections: per-frame feature extraction and recording (`featureOf`, `labFrame`), live head-steadiness meter, regression model (`expand`, `solve`, `fitModel`), calibration + validation (`calibrate`, `validate`, `setScore`, `recheck`), study flow (`runStudy`, `present`), setup screen (`updateSetup`, `addFiles`), results (`heatCanvas`, `fixationsOf`, `aoiStats`, `paintResult`, `drawResults`, `renderStats`, `renderAois`, `selectStimulus`, `showResults`), reaction timeline (`reaction`, `drawTl`, playback, `renderMoments`, `makeThumbs`, Reaction CSV).
@@ -117,3 +120,11 @@ Agreed direction (not started): a file-based merge.
 ## 10. Other ideas
 
 Mid-video accuracy re-checks, more calibration points or re-running only the worst points, other lab-style functions beyond the video + reaction timeline.
+
+## UI conventions ("Instrument" design system)
+
+- Tokens live in `:root` at the top of `index.html`: graphite surfaces (`--bg`, `--panel`, `--panel-2`, `--inset`), one accent (`--accent` #5b9dff), status colours with AA-contrast text variants (`--good-text`, `--warn-text`, `--bad-text`). Use these instead of new hex values.
+- Inter for UI text, JetBrains Mono for every number/readout. Both are self-hosted in `fonts/`.
+- No emoji in the UI: emotions use a coloured dot (`emoDot`) plus their label; insights use the inline SVG set in `ICON_PATHS`.
+- Emotion colours also differ in lightness so they stay distinguishable for colour-blind users.
+- Every control is a real `<button>`, `<input>` or `<a>`; keep `:focus-visible` rings and the `[hidden] { display: none !important }` rule.
